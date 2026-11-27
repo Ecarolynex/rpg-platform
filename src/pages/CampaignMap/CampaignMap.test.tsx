@@ -37,6 +37,30 @@ const mockMapas = [
     imagem_path: "camp-123/mapa2.png",
     ativo: true,
   },
+  {
+    id: "mapa-3",
+    campanha_id: "camp-123",
+    nome: "Pico Congelado",
+    descricao: null,
+    imagem_path: "camp-123/mapa3.png",
+    ativo: true,
+  },
+  {
+    id: "mapa-4",
+    campanha_id: "camp-123",
+    nome: "Pântano Negro",
+    descricao: null,
+    imagem_path: "camp-123/mapa4.png",
+    ativo: true,
+  },
+  {
+    id: "mapa-5",
+    campanha_id: "camp-123",
+    nome: "Torre Arcana",
+    descricao: null,
+    imagem_path: "camp-123/mapa5.png",
+    ativo: true,
+  },
 ];
 
 const mockMarcadores = [
@@ -185,6 +209,64 @@ describe("CampaignMap - Múltiplos Mapas e Marcadores", () => {
     await waitFor(() => {
       expect(screen.getByText(/Visualização Única/i)).toBeInTheDocument();
       expect(screen.getByLabelText(/Segundo mapa:/i)).toBeInTheDocument();
+    });
+  });
+
+  it("permite ativar a visualização de três mapas simultâneos", async () => {
+    renderizar();
+
+    await waitFor(() => {
+      expect(screen.getByText(/Visualizar 3 Mapas Simultâneos/i)).toBeInTheDocument();
+    });
+
+    const botaoSplit3 = screen.getByText(/Visualizar 3 Mapas Simultâneos/i);
+    fireEvent.click(botaoSplit3);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Segundo mapa:/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Terceiro mapa:/i)).toBeInTheDocument();
+    });
+  });
+
+  it("permite ativar a visualização de 5 mapas simultâneos na tela", async () => {
+    renderizar();
+
+    await waitFor(() => {
+      expect(screen.getByText(/Visualizar 5 Mapas/i)).toBeInTheDocument();
+    });
+
+    const botaoSplit5 = screen.getByText(/Visualizar 5 Mapas/i);
+    fireEvent.click(botaoSplit5);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Segundo mapa:/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Terceiro mapa:/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Quarto mapa:/i)).toBeInTheDocument();
+      expect(screen.getByLabelText(/Quinto mapa:/i)).toBeInTheDocument();
+    });
+  });
+
+  it("permite abrir o bloco de notas/descrição e ajustar o zoom da imagem", async () => {
+    renderizar();
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/Descrição & Anotações/i)[0]).toBeInTheDocument();
+    });
+
+    // Clica para abrir o bloco de notas do mapa
+    const btnNotas = screen.getAllByText(/Descrição & Anotações/i)[0];
+    fireEvent.click(btnNotas);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Anotações & Detalhes de "Vila de Valéria"/i)).toBeInTheDocument();
+    });
+
+    // Clica no botão de zoom + da imagem
+    const botoesAumentar = screen.getAllByTitle(/Aumentar imagem do mapa/i);
+    fireEvent.click(botoesAumentar[0]);
+
+    await waitFor(() => {
+      expect(screen.getByText("115%")).toBeInTheDocument();
     });
   });
 

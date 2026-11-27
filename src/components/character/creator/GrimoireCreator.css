@@ -1,1914 +1,1301 @@
 /* ==========================================================================
-   ELEMENTUM · ANCIENT MAGICAL PARCHMENT SCROLL CHARACTER CREATION SYSTEM
-   Palette:
-   - Deep Parchment: #f3e5ab
-   - Aged Gold:      #d4af37
-   - Dark Bronze:    #4a3b32
-   - Slate / Stone:  #1c1e24
-   - Deep Leather:   #2b1810
-   - Emerald Green:  #0f2e20
+   NORDIC DARK FANTASY CHARACTER CREATION SYSTEM (REFINED)
+   Palette & Style:
+   - Charcoal, Deep Graphite, Deep Brown & Dark Ash
+   - Aged Bronze & Burnished Brass accents (#c49f62, #94723c, #523f24)
+   - Clean Scandinavian panels with minimal nesting and clear visual hierarchy
+   - High readability with enhanced contrasts, font metrics, and spacious fields
+   - Heroic portrait frame with generous sizing and smooth drag-and-drop
    ========================================================================== */
 
 :root {
-  --grimoire-parchment: #f3e5ab;
-  --grimoire-parchment-dim: #d8c68e;
-  --grimoire-gold: #d4af37;
-  --grimoire-gold-bright: #ffe285;
-  --grimoire-bronze: #4a3b32;
-  --grimoire-stone: #1c1e24;
-  --grimoire-leather: #2b1810;
-  --grimoire-leather-deep: #180c07;
-  --grimoire-emerald: #0f2e20;
-  --grimoire-emerald-deep: #091d14;
-  --grimoire-crimson: #7d1818;
-  --grimoire-font-heading: "Cinzel", "UnifrakturMaguntia", Georgia, serif;
-  --grimoire-font-gothic: "UnifrakturMaguntia", "Cinzel", serif;
-  --grimoire-font-script: "Cormorant Garamond", "MedievalSharp", Georgia, serif;
-  --grimoire-font-medieval: "MedievalSharp", "Cormorant Garamond", Georgia, serif;
+  --nordic-bg-deep: #080a0d;
+  --nordic-bg-charcoal: #0e1117;
+  --nordic-bg-slate: #141821;
+  --nordic-bg-panel: rgba(16, 20, 27, 0.96);
+  --nordic-bg-card: rgba(20, 25, 34, 0.9);
+  --nordic-bg-field: #0d1016;
+
+  --nordic-bronze: #b89355;
+  --nordic-bronze-light: #dfbe7d;
+  --nordic-bronze-dark: #6e5229;
+  --nordic-bronze-border: rgba(184, 147, 85, 0.28);
+  --nordic-bronze-faint: rgba(184, 147, 85, 0.1);
+
+  --nordic-text-bright: #f5ede0;
+  --nordic-text-base: #d2c8b8;
+  --nordic-text-muted: #968e80;
+  --nordic-text-faint: #635d52;
+
+  --nordic-hp: #9e2a2b;
+  --nordic-hp-bright: #c93b3d;
+  --nordic-mp: #2b5c8f;
+  --nordic-mp-bright: #3f7ec4;
+
+  --nordic-font-title: "Cinzel", "Cormorant Garamond", Georgia, serif;
+  --nordic-font-display: "Cormorant Garamond", Georgia, serif;
+  --nordic-font-body: "EB Garamond", Georgia, serif;
 }
 
-/* --------------------------------------------------------------------------
-   STEP 1: ANIMATED BACKGROUND & ENVIRONMENT LAYER (Castle Hall & Oak Table)
-   -------------------------------------------------------------------------- */
-.dashboard {
-  position: relative;
-}
-
-.grimoire-env {
+/* ==========================================================================
+   OVERLAY & MODAL CONTAINER
+   ========================================================================== */
+.nordic-creator-overlay {
   position: fixed;
   inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-  background: #0b0d12;
-}
-
-.grimoire-env__backdrop {
-  position: absolute;
-  inset: -4%;
-  background-position: center 42%;
-  background-repeat: no-repeat;
-  background-size: cover;
-  filter: brightness(0.4) contrast(1.08) saturate(0.86);
-  transform: scale(1.03);
-}
-
-.grimoire-env__archways {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0.78;
-}
-
-.grimoire-env__overlay {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 74% 66% at 50% 45%, rgba(15, 46, 32, 0.18), rgba(24, 20, 16, 0.86) 80%),
-    linear-gradient(180deg, rgba(12, 14, 19, 0.74) 0%, rgba(26, 22, 18, 0.6) 52%, rgba(16, 10, 6, 0.92) 100%);
-}
-
-/* Torchlight & Candlelight Flickering Ambient Glow */
-.grimoire-env__torch {
-  position: absolute;
-  border-radius: 50%;
-  mix-blend-mode: screen;
-  filter: blur(48px);
-  animation: grimoire-torch-flicker 4.2s ease-in-out infinite alternate;
-}
-
-.grimoire-env__torch--left {
-  top: 24%;
-  left: 10%;
-  width: 340px;
-  height: 340px;
-  background: radial-gradient(circle, rgba(255, 162, 54, 0.36) 0%, rgba(212, 175, 55, 0.12) 48%, transparent 72%);
-}
-
-.grimoire-env__torch--right {
-  top: 24%;
-  right: 10%;
-  width: 340px;
-  height: 340px;
-  background: radial-gradient(circle, rgba(255, 152, 46, 0.34) 0%, rgba(212, 175, 55, 0.1) 48%, transparent 72%);
-  animation-delay: -1.9s;
-}
-
-.grimoire-env__torch--center {
-  bottom: 6%;
-  left: 50%;
-  width: 620px;
-  height: 260px;
-  transform: translateX(-50%);
-  background: radial-gradient(ellipse, rgba(255, 179, 71, 0.22) 0%, rgba(212, 175, 55, 0.08) 48%, transparent 74%);
-  animation-duration: 5.4s;
-}
-
-.grimoire-env__table-shadow {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 22%;
-  background:
-    radial-gradient(ellipse 65% 85% at 50% 100%, rgba(255, 165, 58, 0.12), transparent 70%),
-    linear-gradient(180deg, transparent 0%, rgba(12, 6, 3, 0.72) 100%);
-  animation: grimoire-torch-flicker 3.7s ease-in-out infinite alternate-reverse;
-}
-
-/* Floating Dust Motes & Warm Embers */
-.grimoire-env__particles {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-
-.grimoire-env__particle {
-  position: absolute;
-  display: block;
-  border-radius: 50%;
-  animation: grimoire-ember-float 8s ease-in-out infinite;
-}
-
-.grimoire-env__particle--ember {
-  background: #ffbe55;
-  box-shadow: 0 0 8px 2px rgba(255, 166, 48, 0.65);
-  opacity: 0.45;
-}
-
-.grimoire-env__particle--dust {
-  background: var(--grimoire-parchment);
-  box-shadow: 0 0 6px rgba(243, 229, 171, 0.45);
-  opacity: 0.32;
-}
-
-@keyframes grimoire-torch-flicker {
-  0% {
-    opacity: 0.68;
-    transform: scale(0.95) translate3d(-3px, 2px, 0);
-  }
-  35% {
-    opacity: 0.94;
-    transform: scale(1.04) translate3d(2px, -3px, 0);
-  }
-  70% {
-    opacity: 0.76;
-    transform: scale(0.98) translate3d(-1px, 1px, 0);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1.06) translate3d(3px, -2px, 0);
-  }
-}
-
-@keyframes grimoire-ember-float {
-  0% {
-    transform: translate3d(0, 18px, 0) scale(0.8);
-    opacity: 0;
-  }
-  25% {
-    opacity: 0.72;
-  }
-  75% {
-    opacity: 0.52;
-  }
-  100% {
-    transform: translate3d(16px, -88px, 0) scale(1.15);
-    opacity: 0;
-  }
-}
-
-/* --------------------------------------------------------------------------
-   STEP 2: DASHBOARD TRIGGER BUTTON WITH GOLD TRIM & WAX SEAL ICON
-   -------------------------------------------------------------------------- */
-.grimoire-trigger-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 10px 22px 10px 14px !important;
-  border: 1.5px solid var(--grimoire-gold) !important;
-  border-radius: 8px !important;
-  background:
-    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.28), transparent 65%),
-    linear-gradient(180deg, #2d231b 0%, #19130f 55%, #100c09 100%) !important;
-  color: var(--grimoire-parchment) !important;
-  font-family: var(--grimoire-font-heading) !important;
-  font-size: 0.92rem !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.11em !important;
-  text-transform: uppercase;
-  text-shadow: 0 0 12px rgba(212, 175, 55, 0.45), 0 2px 3px #000;
-  box-shadow:
-    inset 0 0 0 1px rgba(212, 175, 55, 0.28),
-    inset 0 1px 0 rgba(255, 226, 133, 0.4),
-    0 6px 20px rgba(0, 0, 0, 0.7),
-    0 0 18px rgba(212, 175, 55, 0.2) !important;
-  cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.25s ease, border-color 0.25s ease !important;
-}
-
-.grimoire-trigger-btn__seal {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1.5px solid var(--grimoire-gold-bright);
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #b52b2b 0%, #6b1111 72%, #3a0707 100%);
-  color: var(--grimoire-gold-bright);
-  font-size: 0.88rem;
-  box-shadow:
-    inset 0 1px 2px rgba(255, 226, 133, 0.5),
-    0 2px 6px rgba(0, 0, 0, 0.75);
-}
-
-.grimoire-trigger-btn:hover {
-  transform: translateY(-2px);
-  border-color: var(--grimoire-gold-bright) !important;
-  color: #fff6d6 !important;
-  box-shadow:
-    inset 0 0 0 1px rgba(212, 175, 55, 0.55),
-    0 8px 26px rgba(0, 0, 0, 0.8),
-    0 0 28px rgba(212, 175, 55, 0.48) !important;
-}
-
-/* --------------------------------------------------------------------------
-   CINEMATIC SCROLL OVERLAY, SILK RIBBON PHYSICS & RUSTLING PARTICLES
-   -------------------------------------------------------------------------- */
-.grimoire-modal-overlay {
-  box-sizing: border-box;
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
+  z-index: 99999;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px 20px;
-  background:
-    radial-gradient(circle at 50% 50%, rgba(43, 24, 16, 0.52), rgba(7, 9, 12, 0.94)),
-    rgba(6, 8, 11, 0.84);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  perspective: 1200px;
+  padding: 24px;
   overflow: hidden;
-}
-
-.grimoire-modal-overlay *,
-.grimoire-modal-overlay *::before,
-.grimoire-modal-overlay *::after {
   box-sizing: border-box;
 }
 
-/* Silk Ribbon & Royal Wax Seal Stage (Untying on Open / Wrapping on Close) */
-.scroll-ribbon-stage {
+.nordic-creator-backdrop {
   position: absolute;
   inset: 0;
-  z-index: 25;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  overflow: hidden;
+  background-color: rgba(5, 7, 10, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
-.scroll-ribbon-band {
-  position: absolute;
-  top: 50%;
-  width: min(460px, 46vw);
-  height: 28px;
-  margin-top: -14px;
-  border-top: 2px solid var(--grimoire-gold-bright);
-  border-bottom: 2px solid var(--grimoire-gold);
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(212, 175, 55, 0.16) 0px,
-      rgba(212, 175, 55, 0.16) 8px,
-      transparent 8px,
-      transparent 16px
-    ),
-    linear-gradient(180deg, #9e1b1b 0%, #680e0e 52%, #3f0707 100%);
-  box-shadow:
-    0 10px 24px rgba(0, 0, 0, 0.8),
-    0 0 18px rgba(212, 175, 55, 0.35);
-}
-
-.scroll-ribbon-band--left {
-  right: 50%;
-  border-radius: 6px 0 0 6px;
-  transform-origin: right center;
-}
-
-.scroll-ribbon-band--right {
-  left: 50%;
-  border-radius: 0 6px 6px 0;
-  transform-origin: left center;
-}
-
-.scroll-ribbon-knot {
+.nordic-creator-modal {
   position: relative;
   z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 74px;
-  height: 74px;
-  border: 3px solid var(--grimoire-gold-bright);
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 35% 30%, #c42b2b 0%, #7a1212 65%, #3d0606 100%);
-  box-shadow:
-    inset 0 0 0 4px rgba(43, 24, 16, 0.65),
-    0 12px 30px rgba(0, 0, 0, 0.9),
-    0 0 28px rgba(212, 175, 55, 0.55);
-}
-
-.scroll-ribbon-knot__emblem {
-  color: var(--grimoire-gold-bright);
-  font-size: 2rem;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
-}
-
-/* Soft Paper-Rustling & Parchment Fiber Particles */
-.scroll-rustle-particles {
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.scroll-rustle-mote {
-  position: absolute;
-  border-radius: 2px;
-  background: linear-gradient(135deg, #fff1c2, var(--grimoire-gold));
-  box-shadow: 0 0 10px rgba(243, 229, 171, 0.65);
-  opacity: 0;
-  animation: scroll-rustle-burst 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes scroll-rustle-burst {
-  0% {
-    opacity: 0.92;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(var(--dx), var(--dy), 0) rotate(140deg) scale(0.2);
-  }
-}
-
-/* --------------------------------------------------------------------------
-   ANCIENT PARCHMENT SCROLL SHELL & WOOD/BRONZE SCROLL ROLLERS
-   -------------------------------------------------------------------------- */
-.grimoire-book-shell.scroll-manuscript-shell {
-  position: relative;
-  width: min(1210px, 100%);
-  max-height: calc(100svh - 28px);
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  transform-origin: center center;
-}
-
-/* Turned Wooden & Bronze Scroll Rollers (Top & Bottom Cylinders) */
-.scroll-roller {
-  position: relative;
-  z-index: 8;
-  display: flex;
-  align-items: center;
   width: 100%;
-  height: 30px;
-  flex-shrink: 0;
-  user-select: none;
-}
-
-.scroll-roller__rod {
-  flex: 1;
-  height: 24px;
+  max-width: 1240px;
+  max-height: calc(100svh - 40px);
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 28px;
-  border-top: 1.5px solid rgba(255, 226, 133, 0.65);
-  border-bottom: 1.5px solid rgba(90, 62, 24, 0.95);
+  flex-direction: column;
   background:
-    linear-gradient(
-      180deg,
-      #593722 0%,
-      #8b5e3c 18%,
-      #3b2214 48%,
-      #221209 78%,
-      #4a2c1a 100%
-    );
+    radial-gradient(ellipse 90% 40% at 50% 0%, rgba(184, 147, 85, 0.08), transparent 75%),
+    linear-gradient(180deg, #131720 0%, #0b0d12 100%);
+  border: 1px solid var(--nordic-bronze-border);
+  border-radius: 8px;
   box-shadow:
-    inset 0 2px 5px rgba(255, 226, 133, 0.25),
-    0 10px 24px rgba(0, 0, 0, 0.85);
+    0 28px 72px -12px rgba(0, 0, 0, 0.95),
+    0 0 0 1px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(223, 190, 125, 0.16);
+  overflow: hidden;
 }
 
-.scroll-roller--top .scroll-roller__rod {
-  border-radius: 8px 8px 3px 3px;
-  box-shadow:
-    inset 0 2px 5px rgba(255, 226, 133, 0.25),
-    0 12px 22px rgba(0, 0, 0, 0.82);
-}
-
-.scroll-roller--bottom .scroll-roller__rod {
-  border-radius: 3px 3px 8px 8px;
-  box-shadow:
-    inset 0 2px 5px rgba(255, 226, 133, 0.25),
-    0 -8px 20px rgba(0, 0, 0, 0.72),
-    0 12px 26px rgba(0, 0, 0, 0.9);
-}
-
-.scroll-roller__finial {
-  width: 34px;
-  height: 30px;
-  flex-shrink: 0;
-  border: 1.5px solid var(--grimoire-gold-bright);
-  background:
-    linear-gradient(
-      180deg,
-      #ffe58f 0%,
-      #d4af37 32%,
-      #7c5b14 68%,
-      #3f2b07 100%
-    );
-  box-shadow:
-    inset 0 1px 3px rgba(255, 255, 255, 0.45),
-    0 6px 14px rgba(0, 0, 0, 0.85);
-}
-
-.scroll-roller__finial--left {
-  border-radius: 14px 4px 4px 14px;
-  margin-right: -2px;
-}
-
-.scroll-roller__finial--right {
-  border-radius: 4px 14px 14px 4px;
-  margin-left: -2px;
-}
-
-.scroll-roller__ring {
-  width: 12px;
+.nordic-creator-form {
+  display: flex;
+  flex-direction: column;
   height: 100%;
-  background: linear-gradient(180deg, #ffe285, #b8891e 55%, #593e08);
-  border-left: 1px solid rgba(255, 245, 200, 0.65);
-  border-right: 1px solid rgba(40, 24, 6, 0.85);
-}
-
-.scroll-roller__runes {
-  color: rgba(243, 229, 171, 0.72);
-  font-family: var(--grimoire-font-heading);
-  font-size: 0.68rem;
-  letter-spacing: 0.34em;
-  text-shadow: 0 1px 3px #000, 0 0 8px rgba(212, 175, 55, 0.4);
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-/* Unrolled Parchment Manuscript Body between the two Rollers */
-.scroll-parchment-body {
-  position: relative;
-  flex: 1;
+  max-height: inherit;
   min-height: 0;
-  margin: 0 16px;
-  display: flex;
-  flex-direction: column;
-  padding: 8px 10px;
-  border-left: 2px solid var(--grimoire-gold);
-  border-right: 2px solid var(--grimoire-gold);
-  background:
-    radial-gradient(circle at 20% 20%, rgba(92, 52, 34, 0.32), transparent 55%),
-    linear-gradient(90deg, #1b100a 0%, #2d1b11 3%, #25160e 97%, #180e08 100%);
-  box-shadow:
-    inset 0 14px 24px -10px rgba(0, 0, 0, 0.92),
-    inset 0 -14px 24px -10px rgba(0, 0, 0, 0.92),
-    inset 0 0 0 1px rgba(212, 175, 55, 0.28),
-    0 24px 64px rgba(0, 0, 0, 0.92);
+  margin: 0;
 }
 
-/* Carved Metal Corner Guards */
-.grimoire-corner {
-  position: absolute;
-  z-index: 5;
-  width: 22px;
-  height: 22px;
-  border: 2px solid var(--grimoire-gold);
-  background: linear-gradient(135deg, rgba(212, 175, 55, 0.28), rgba(43, 24, 16, 0.92));
-  box-shadow: 0 0 12px rgba(212, 175, 55, 0.25);
-  pointer-events: none;
-}
-
-.grimoire-corner--tl {
-  top: 4px;
-  left: 4px;
-  border-right: 0;
-  border-bottom: 0;
-}
-
-.grimoire-corner--tr {
-  top: 4px;
-  right: 4px;
-  border-left: 0;
-  border-bottom: 0;
-}
-
-.grimoire-corner--bl {
-  bottom: 4px;
-  left: 4px;
-  border-right: 0;
-  border-top: 0;
-}
-
-.grimoire-corner--br {
-  bottom: 4px;
-  right: 4px;
-  border-left: 0;
-  border-top: 0;
-}
-
-/* Wax Seal Emblem in Header */
-.grimoire-wax-clasp {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* ==========================================================================
+   1. HEADER & STEPPER NAVIGATION (Hierarquia e Legibilidade Reforçadas)
+   ========================================================================== */
+.nordic-creator-header {
   flex-shrink: 0;
-}
-
-.grimoire-wax-clasp__medal {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 1.5px solid var(--grimoire-gold);
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #a52a2a, #5c1010 70%, #330707);
-  color: var(--grimoire-parchment);
-  box-shadow:
-    inset 0 1px 3px rgba(255, 215, 140, 0.45),
-    0 3px 10px rgba(0, 0, 0, 0.75);
-  font-size: 0.95rem;
-}
-
-/* Inner Manuscript Form Wrapper */
-.grimoire-form {
-  margin: 0 !important;
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  border: 1px solid rgba(212, 175, 55, 0.44) !important;
-  border-radius: 6px !important;
+  gap: 16px;
+  padding: 22px 28px 18px;
   background:
-    linear-gradient(180deg, rgba(24, 21, 17, 0.97), rgba(18, 14, 11, 0.99)) !important;
-  overflow: hidden;
+    linear-gradient(180deg, rgba(24, 30, 41, 0.96) 0%, rgba(15, 19, 26, 0.98) 100%);
+  border-bottom: 1px solid var(--nordic-bronze-border);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
 }
 
-/* Deep Emerald Green & Gold Illuminated Scroll Header */
-.grimoire-header.scroll-manuscript-header {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch !important;
-  justify-content: flex-start;
-  gap: 12px;
-  padding: 14px 20px !important;
-  border-bottom: 1.5px solid rgba(212, 175, 55, 0.42) !important;
-  background:
-    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.16), transparent 70%),
-    linear-gradient(
-      90deg,
-      rgba(12, 34, 24, 0.96) 0%,
-      rgba(18, 52, 36, 0.92) 50%,
-      rgba(12, 34, 24, 0.96) 100%
-    ) !important;
-}
-
-.grimoire-header__top {
+.nordic-header-main {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  gap: 20px;
+}
+
+.nordic-header-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nordic-header-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nordic-kicker-rune {
+  color: var(--nordic-bronze-light);
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.nordic-creator-header .creator-kicker {
+  color: var(--nordic-bronze-light);
+  font-family: var(--nordic-font-title);
+  font-size: 0.74rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.nordic-creator-header h2 {
+  margin: 0;
+  font-family: var(--nordic-font-title);
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--nordic-text-bright);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+.nordic-creator-header .creator-subtitle {
+  margin: 2px 0 0;
+  font-family: var(--nordic-font-body);
+  font-size: 0.96rem;
+  color: var(--nordic-text-muted);
+}
+
+.nordic-creator-header .creator-subtitle strong {
+  color: var(--nordic-bronze-light);
+  font-weight: 600;
+}
+
+.nordic-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nordic-creator-header .creator-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border: 1px solid var(--nordic-bronze-border);
+  border-radius: 4px;
+  background: rgba(20, 26, 36, 0.85);
+  color: var(--nordic-bronze-light);
+  font-family: var(--nordic-font-title);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.nordic-close-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--nordic-bronze-border);
+  border-radius: 4px;
+  background: rgba(20, 26, 36, 0.8);
+  color: var(--nordic-text-muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.nordic-close-btn:hover:not(:disabled) {
+  border-color: var(--nordic-bronze-light);
+  color: var(--nordic-text-bright);
+  background: rgba(34, 43, 58, 0.9);
+}
+
+/* 6. Stepper Navigation Intuitivo */
+.nordic-stepper-nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  width: 100%;
+}
+
+.nordic-step-pill {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba(184, 147, 85, 0.22);
+  border-radius: 6px;
+  background: rgba(14, 18, 25, 0.8);
+  color: var(--nordic-text-muted);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  text-align: left;
+}
+
+.nordic-step-indicator {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(184, 147, 85, 0.35);
+  background: rgba(20, 26, 36, 0.9);
+  color: var(--nordic-bronze-light);
+  font-family: var(--nordic-font-title);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.nordic-step-texts {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.nordic-step-roman {
+  font-family: var(--nordic-font-title);
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nordic-bronze);
+  line-height: 1.2;
+}
+
+.nordic-step-label {
+  font-family: var(--nordic-font-title);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--nordic-text-base);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nordic-step-pill:hover:not(.is-locked) {
+  border-color: var(--nordic-bronze);
+  background: rgba(22, 29, 40, 0.9);
+}
+
+.nordic-step-pill.is-active {
+  border-color: var(--nordic-bronze-light);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(184, 147, 85, 0.2), transparent 85%),
+    linear-gradient(180deg, #232c3c 0%, #161c27 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(223, 190, 125, 0.35),
+    0 3px 10px rgba(0, 0, 0, 0.45);
+}
+
+.nordic-step-pill.is-active .nordic-step-indicator {
+  border-color: var(--nordic-bronze-light);
+  background: var(--nordic-bronze-dark);
+  color: #fff;
+  box-shadow: 0 0 8px rgba(184, 147, 85, 0.4);
+}
+
+.nordic-step-pill.is-active .nordic-step-label {
+  color: var(--nordic-text-bright);
+}
+
+.nordic-step-pill.is-active .nordic-step-roman {
+  color: var(--nordic-bronze-light);
+}
+
+.nordic-step-pill.is-locked {
+  opacity: 0.5;
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.nordic-step-pill.is-passed .nordic-step-indicator {
+  border-color: #5c8f61;
+  color: #79c480;
+}
+
+/* ==========================================================================
+   2. VIEWPORT & 7. ROLAGEM CONFORTÁVEL
+   ========================================================================== */
+.nordic-creator-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 28px 32px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--nordic-bronze-dark) var(--nordic-bg-deep);
+}
+
+.nordic-creator-viewport::-webkit-scrollbar {
+  width: 7px;
+}
+
+.nordic-creator-viewport::-webkit-scrollbar-track {
+  background: var(--nordic-bg-deep);
+}
+
+.nordic-creator-viewport::-webkit-scrollbar-thumb {
+  background: var(--nordic-bronze-dark);
+  border-radius: 4px;
+}
+
+.nordic-step-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.nordic-step-panel.is-hidden {
+  display: none !important;
+}
+
+.nordic-step-panel.is-visible {
+  display: flex !important;
+}
+
+/* 4. Espaçamento Generoso Entre Elementos */
+.nordic-columns-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  align-items: start;
+}
+
+/* 3. Redução de Contornos e Caixas Aninhadas */
+.nordic-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px;
+  border: 1px solid var(--nordic-bronze-border);
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(184, 147, 85, 0.04), transparent 70%),
+    linear-gradient(180deg, rgba(22, 27, 36, 0.95) 0%, rgba(15, 18, 25, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(223, 190, 125, 0.08),
+    0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.nordic-card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(184, 147, 85, 0.2);
+}
+
+.nordic-card-tag {
+  font-family: var(--nordic-font-title);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--nordic-bronze);
+  font-weight: 700;
+}
+
+.nordic-card-header h3 {
+  margin: 0;
+  font-family: var(--nordic-font-title);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--nordic-text-bright);
+}
+
+/* 2. Aumento de Legibilidade em Descrições e Dicas */
+.nordic-card-hint {
+  margin: 2px 0 0;
+  font-family: var(--nordic-font-body);
+  font-size: 0.95rem;
+  color: var(--nordic-text-muted);
+  line-height: 1.45;
+}
+
+/* ==========================================================================
+   CAMPANHA & CÓDIGO (Design Limpo e Confortável)
+   ========================================================================== */
+.nordic-campaign-box {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid rgba(184, 147, 85, 0.2);
+  border-radius: 6px;
+  background: rgba(12, 15, 21, 0.75);
+}
+
+.nordic-code-input-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.nordic-code-input-row input {
+  flex: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+}
+
+.nordic-gate-alert {
+  padding: 10px 14px;
+  border: 1px solid rgba(200, 60, 60, 0.45);
+  border-radius: 5px;
+  background: rgba(90, 20, 20, 0.3);
+  color: #fcd5d5 !important;
+  font-size: 0.92rem;
+  margin: 6px 0 0;
+  line-height: 1.4;
+}
+
+.nordic-campaign-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nordic-rules-status {
+  font-size: 0.88rem;
+  color: var(--nordic-bronze-light);
+  font-family: var(--nordic-font-body);
+  font-style: italic;
+}
+
+.nordic-camp-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.nordic-camp-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 11px 14px;
+  border: 1px solid rgba(184, 147, 85, 0.2);
+  border-radius: 6px;
+  background: rgba(17, 21, 29, 0.8);
+  color: var(--nordic-text-base);
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.nordic-camp-chip:hover {
+  border-color: var(--nordic-bronze);
+  background: rgba(24, 31, 42, 0.95);
+}
+
+.nordic-camp-chip.is-selected {
+  border-color: var(--nordic-bronze-light);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(184, 147, 85, 0.16), transparent 85%),
+    rgba(27, 34, 46, 0.98);
+  box-shadow: inset 0 1px 0 rgba(223, 190, 125, 0.25);
+}
+
+.nordic-camp-chip-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.nordic-camp-chip-title strong {
+  font-family: var(--nordic-font-title);
+  font-size: 0.88rem;
+  color: var(--nordic-text-bright);
+}
+
+.nordic-camp-chip-tag {
+  font-size: 0.68rem;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(184, 147, 85, 0.18);
+  color: var(--nordic-bronze-light);
+  font-family: var(--nordic-font-title);
+  font-weight: 600;
+}
+
+.nordic-camp-chip p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--nordic-text-muted);
+  line-height: 1.35;
+}
+
+.nordic-camp-chip small {
+  font-size: 0.78rem;
+  color: var(--nordic-bronze);
+}
+
+.nordic-empty-campaign-alert {
+  padding: 14px;
+  border: 1px solid rgba(184, 147, 85, 0.2);
+  border-radius: 6px;
+  background: rgba(16, 20, 27, 0.7);
+  font-size: 0.92rem;
+  color: var(--nordic-text-muted);
+  line-height: 1.45;
+}
+
+/* ==========================================================================
+   2. INPUTS & RÓTULOS (Legibilidade Alta e Contraste Otimizado)
+   ========================================================================== */
+.nordic-form-fields {
+  display: flex;
+  flex-direction: column;
   gap: 16px;
 }
 
-.grimoire-header__titles {
-  min-width: 0;
-  flex: 1;
+.nordic-duo-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
-.grimoire-header h2 {
-  margin: 0;
-  color: var(--grimoire-parchment);
-  font-family: var(--grimoire-font-heading);
-  font-size: clamp(1.22rem, 2vw, 1.62rem) !important;
-  letter-spacing: 0.06em;
-  line-height: 1.2;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85), 0 0 16px rgba(212, 175, 55, 0.26);
-}
-
-.grimoire-header__actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-/* Wax Seal / Carved Tablet Close Button in Header */
-.grimoire-close-btn.scroll-wax-close-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: auto;
-  height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--grimoire-gold);
-  border-radius: 999px;
-  background: linear-gradient(180deg, #5e1515 0%, #380909 100%);
-  color: var(--grimoire-parchment);
-  font-family: var(--grimoire-font-heading);
+.nordic-field-label {
+  display: block;
+  margin-bottom: 7px;
+  font-family: var(--nordic-font-title);
   font-size: 0.76rem;
-  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 226, 133, 0.35),
-    0 3px 10px rgba(0, 0, 0, 0.65);
-  cursor: pointer;
-  transition: border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  color: var(--nordic-bronze-light);
+  font-weight: 600;
 }
 
-.grimoire-close-btn.scroll-wax-close-btn:hover {
-  border-color: var(--grimoire-gold-bright);
-  color: var(--grimoire-gold-bright);
-  transform: translateY(-1px);
-}
-
-/* Section Seals Navigation Bar */
-.grimoire-bookmarks.scroll-section-nav {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+.nordic-card .field input,
+.nordic-card .field select,
+.nordic-card .field textarea {
   width: 100%;
+  padding: 10px 14px;
+  border: 1px solid rgba(184, 147, 85, 0.32);
+  border-radius: 5px;
+  background-color: var(--nordic-bg-field);
+  color: var(--nordic-text-bright);
+  font-family: var(--nordic-font-body);
+  font-size: 1.05rem;
+  line-height: 1.4;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  box-sizing: border-box;
 }
 
-.grimoire-bookmark {
+.nordic-card .field select {
+  cursor: pointer;
+}
+
+.nordic-card .field select option {
+  background: #0f1218;
+  color: var(--nordic-text-bright);
+}
+
+.nordic-card .field input:focus,
+.nordic-card .field select:focus,
+.nordic-card .field textarea:focus {
+  border-color: var(--nordic-bronze-light);
+  box-shadow:
+    0 0 0 1px rgba(223, 190, 125, 0.4),
+    0 0 14px rgba(184, 147, 85, 0.2);
+}
+
+.nordic-input-highlight {
+  font-family: var(--nordic-font-title) !important;
+  font-size: 1.1rem !important;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.nordic-textarea {
+  resize: vertical;
+}
+
+.nordic-textarea--tall {
+  min-height: 120px;
+}
+
+.nordic-hover-hint {
+  margin-top: 6px;
+  padding: 9px 12px;
+  border: 1px solid var(--nordic-bronze-border);
+  border-radius: 5px;
+  background: rgba(14, 18, 25, 0.98);
+  font-size: 0.88rem;
+  color: var(--nordic-text-base);
+  line-height: 1.4;
+}
+
+.nordic-hover-hint strong {
+  color: var(--nordic-bronze-light);
+}
+
+/* Stepper (+ / -) */
+.nordic-stepper-box {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  min-width: 0;
-  padding: 7px 12px;
-  border: 1px solid rgba(212, 175, 55, 0.32);
-  border-radius: 6px;
-  background: rgba(16, 22, 19, 0.82);
-  color: var(--grimoire-parchment-dim);
-  font-family: var(--grimoire-font-heading);
-  text-align: left;
+  align-items: center;
+  gap: 5px;
+}
+
+.nordic-stepper-btn {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 38px;
+  flex-shrink: 0;
+  border: 1px solid rgba(184, 147, 85, 0.35);
+  border-radius: 4px;
+  background: linear-gradient(180deg, #252d3d 0%, #161c26 100%);
+  color: var(--nordic-bronze-light);
+  font-family: var(--nordic-font-title);
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.nordic-stepper-btn:hover {
+  border-color: var(--nordic-bronze-light);
+  color: var(--nordic-text-bright);
+  background: linear-gradient(180deg, #323d52 0%, #1c2331 100%);
+}
+
+.nordic-stepper-box input {
+  text-align: center;
+  font-family: var(--nordic-font-title) !important;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   5. RETRATO COM SUPER DESTAQUE (HEROIC PORTRAIT)
+   ========================================================================== */
+.nordic-portrait-uploader {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 20px;
+  border: 1.5px dashed rgba(184, 147, 85, 0.4);
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 12% 50%, rgba(184, 147, 85, 0.08), transparent 60%),
+    rgba(13, 16, 22, 0.8);
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
-.grimoire-bookmark__roman {
-  font-size: 0.62rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--grimoire-gold);
-}
-
-.grimoire-bookmark__label {
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.76rem;
-  font-weight: 600;
-}
-
-.grimoire-bookmark:hover {
-  border-color: var(--grimoire-gold);
-  color: var(--grimoire-parchment);
-}
-
-.grimoire-bookmark.is-active {
-  border-color: var(--grimoire-gold-bright);
-  background: linear-gradient(180deg, rgba(43, 24, 16, 0.95), rgba(24, 14, 9, 0.96));
-  color: var(--grimoire-parchment);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 226, 133, 0.28),
-    0 0 14px rgba(212, 175, 55, 0.3);
-}
-
-.grimoire-bookmark.is-locked {
-  opacity: 0.65;
-  border-style: dashed;
-}
-
-.grimoire-step-gate-alert {
-  margin-top: 8px;
-  padding: 8px 12px;
-  border: 1px solid rgba(229, 130, 130, 0.55);
-  border-radius: 6px;
-  background: rgba(94, 21, 21, 0.42);
-  color: #ffd5d5 !important;
-  font-family: var(--grimoire-font-script);
-  font-size: 0.94rem;
-}
-
-/* --------------------------------------------------------------------------
-   STEP 3: PARCHMENT SHEET CONTENT & MULTI-STEP FLOW
-   -------------------------------------------------------------------------- */
-.grimoire-book-viewport.scroll-manuscript-viewport {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+.nordic-portrait-uploader:hover,
+.nordic-portrait-uploader.is-dragging {
+  border-color: var(--nordic-bronze-light);
+  border-style: solid;
   background:
-    radial-gradient(circle at 50% 35%, rgba(243, 229, 171, 0.06), transparent 72%),
-    #18130e;
-  scrollbar-width: thin;
-  scrollbar-color: #c59b27 #130e0a;
+    radial-gradient(circle at 12% 50%, rgba(184, 147, 85, 0.15), transparent 60%),
+    rgba(20, 26, 36, 0.9);
+  box-shadow: 0 0 20px rgba(184, 147, 85, 0.22);
 }
 
-.grimoire-book-viewport::-webkit-scrollbar {
-  width: 8px;
-}
-
-.grimoire-book-viewport::-webkit-scrollbar-track {
-  background: #130e0a;
-}
-
-.grimoire-book-viewport::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #d4af37, #7a5c18);
-  border-radius: 999px;
-  border: 1px solid #130e0a;
-}
-
-/* Unrolling Parchment Wave Shimmer FX */
-.scroll-unroll-wave-fx {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  background: linear-gradient(
-    180deg,
-    rgba(243, 229, 171, 0.18) 0%,
-    rgba(212, 175, 55, 0.22) 45%,
-    transparent 100%
-  );
-  pointer-events: none;
-}
-
-.grimoire-spread {
+.nordic-portrait-frame {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
-  border-bottom: 1px solid rgba(212, 175, 55, 0.24);
-}
-
-.grimoire-spread--hidden {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 0;
-  min-height: 0;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-  border: 0;
-  z-index: -1;
-}
-
-.grimoire-leaf {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-  padding: 20px 24px 22px;
-  background:
-    radial-gradient(circle at 50% 20%, rgba(243, 229, 171, 0.05), transparent 70%),
-    linear-gradient(180deg, rgba(36, 28, 20, 0.94), rgba(24, 18, 13, 0.98));
-  color: var(--grimoire-parchment);
-}
-
-.grimoire-leaf--left {
-  border-right: 1px solid rgba(212, 175, 55, 0.28);
-  box-shadow: inset -16px 0 26px -14px rgba(0, 0, 0, 0.72);
-}
-
-.grimoire-leaf--right {
-  box-shadow: inset 16px 0 26px -14px rgba(0, 0, 0, 0.72);
-}
-
-.grimoire-leaf__header {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgba(212, 175, 55, 0.3);
-}
-
-.grimoire-leaf__folio {
-  font-family: var(--grimoire-font-heading);
-  font-size: 0.66rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--grimoire-gold);
-}
-
-.grimoire-leaf__header h3 {
-  margin: 0;
-  font-family: var(--grimoire-font-heading);
-  font-size: 1.14rem;
-  color: var(--grimoire-parchment);
-  letter-spacing: 0.05em;
-}
-
-.grimoire-section-box {
-  padding: 14px;
-  border: 1px solid rgba(212, 175, 55, 0.28);
-  border-radius: 10px;
-  background:
-    radial-gradient(circle at 50% 0%, rgba(15, 46, 32, 0.24), transparent 70%),
-    rgba(16, 14, 11, 0.62);
-}
-
-/* Campaign Code Input Row */
-.grimoire-leaf .creator-code-input-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: stretch;
-}
-
-.grimoire-leaf .creator-code-input-row input {
-  flex: 1 1 150px;
-  min-width: 0;
-  max-width: none;
-}
-
-.grimoire-leaf .creator-code-input-row button {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-/* Parchment Inputs & Handwritten Ink Focus Glow */
-.grimoire-leaf .field input,
-.grimoire-leaf .field select,
-.grimoire-leaf .field textarea {
-  border: 1px solid rgba(212, 175, 55, 0.45);
-  border-radius: 8px;
-  background-color: #18120d;
-  background-image:
-    linear-gradient(180deg, rgba(32, 24, 17, 0.9), rgba(18, 14, 10, 0.94));
-  color: #ffffff;
-  color-scheme: dark;
-  font-family: var(--grimoire-font-script);
-  font-size: 1.05rem;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.grimoire-leaf .field select option,
-.grimoire-leaf .field select optgroup {
-  background-color: #18120d !important;
-  color: #ffffff !important;
-  font-family: var(--grimoire-font-script);
-}
-
-.grimoire-leaf .field input:focus,
-.grimoire-leaf .field select:focus,
-.grimoire-leaf .field textarea:focus {
-  outline: none;
-  border-color: var(--grimoire-gold-bright);
-  box-shadow:
-    0 0 0 2px rgba(212, 175, 55, 0.22),
-    0 0 16px rgba(212, 175, 55, 0.32);
-}
-
-.grimoire-name-input {
-  font-family: var(--grimoire-font-heading) !important;
-  font-size: 1.05rem !important;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-
-.grimoire-script-textarea {
-  font-family: var(--grimoire-font-script) !important;
-  font-size: 1.08rem !important;
-  line-height: 1.45;
-  background:
-    repeating-linear-gradient(
-      180deg,
-      rgba(243, 229, 171, 0.03) 0px,
-      rgba(243, 229, 171, 0.03) 27px,
-      rgba(212, 175, 55, 0.1) 28px
-    ),
-    rgba(20, 15, 11, 0.88) !important;
-}
-
-.grimoire-script-textarea--tall {
-  min-height: 124px;
-}
-
-/* Custom Scroll Dropdown Tooltip */
-.grimoire-select-field {
-  position: relative;
-}
-
-.grimoire-select-tooltip {
-  margin-top: 4px;
-  padding: 7px 10px;
-  border: 1px solid var(--grimoire-gold);
-  border-radius: 6px;
-  background: rgba(15, 46, 32, 0.94);
-  color: var(--grimoire-parchment);
-  font-family: var(--grimoire-font-script);
-  font-size: 0.86rem;
-  line-height: 1.35;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
-}
-
-/* Medieval +/- Stepper Controls */
-.grimoire-stepper {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.grimoire-stepper input {
-  min-width: 0;
-  text-align: center;
-  font-family: var(--grimoire-font-heading) !important;
-  font-weight: 700;
-}
-
-.grimoire-stepper__btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  width: 112px;
+  height: 112px;
   flex-shrink: 0;
-  min-width: 36px;
-  height: 38px;
-  padding: 0 8px;
-  border: 1px solid var(--grimoire-gold);
-  border-radius: 6px;
-  background: linear-gradient(180deg, #3a271c, #1f140e);
-  color: var(--grimoire-gold-bright);
-  font-family: var(--grimoire-font-heading);
-  font-size: 0.95rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
-}
-
-.grimoire-stepper__btn:hover {
-  border-color: var(--grimoire-gold-bright);
-  background: linear-gradient(180deg, #4f3526, #2b1810);
-  transform: translateY(-1px);
-}
-
-/* Character Avatar Upload Frame with Wax-Seal Border */
-.grimoire-token-dropzone {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 14px;
-  border: 1px dashed rgba(212, 175, 55, 0.55);
-  border-radius: 10px;
-  background:
-    radial-gradient(circle at 15% 50%, rgba(165, 42, 42, 0.18), transparent 60%),
-    rgba(18, 14, 11, 0.76);
-  cursor: pointer;
-  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
-}
-
-.grimoire-token-dropzone:hover,
-.grimoire-token-dropzone.is-dragging {
-  border-color: var(--grimoire-gold-bright);
-  box-shadow: 0 0 18px rgba(212, 175, 55, 0.24);
-}
-
-.grimoire-file-input-sr {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: -1px !important;
-  overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
-  white-space: nowrap !important;
-  border: 0 !important;
-}
-
-.grimoire-file-trigger-badge {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 6px;
-  margin-top: 4px;
-  padding: 6px 14px;
-  border: 1px solid var(--grimoire-gold);
-  border-radius: 6px;
-  background: linear-gradient(180deg, rgba(58, 39, 28, 0.95), rgba(28, 18, 12, 0.98));
-  color: var(--grimoire-gold-bright) !important;
-  font-family: var(--grimoire-font-heading);
-  font-size: 0.74rem !important;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  box-shadow: inset 0 1px 0 rgba(255, 226, 133, 0.25), 0 3px 8px rgba(0, 0, 0, 0.45);
-}
-
-.grimoire-wax-frame {
-  position: relative;
-  flex: 0 0 80px;
-  width: 80px;
-  height: 80px;
+  border: 2px solid var(--nordic-bronze);
+  border-radius: 8px;
+  background: #0d1016;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.7),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
   display: grid;
   place-items: center;
-  border: 3px solid var(--grimoire-gold);
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #8b1e1e, #420c0c 75%);
-  box-shadow:
-    inset 0 0 0 3px rgba(43, 24, 16, 0.85),
-    0 6px 16px rgba(0, 0, 0, 0.75);
-  overflow: hidden;
 }
 
-.grimoire-wax-frame__img {
+.nordic-portrait-img {
   width: 100% !important;
   height: 100% !important;
-  border: 0 !important;
-  border-radius: 50% !important;
   object-fit: cover;
+  border-radius: 6px;
 }
 
-.grimoire-wax-frame__placeholder {
+.nordic-portrait-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
-  color: var(--grimoire-parchment);
-  line-height: 1.1;
+  justify-content: center;
+  gap: 4px;
+  color: var(--nordic-text-muted);
 }
 
-.grimoire-wax-frame__placeholder span {
-  font-size: 1.45rem;
-  color: var(--grimoire-gold-bright) !important;
+.nordic-portrait-rune {
+  font-size: 1.85rem;
+  color: var(--nordic-bronze);
+  line-height: 1;
 }
 
-.grimoire-wax-frame__placeholder small {
-  font-size: 0.62rem;
-  letter-spacing: 0.12em;
+.nordic-portrait-empty small {
+  font-family: var(--nordic-font-title);
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
-.grimoire-token-dropzone__copy {
+.nordic-portrait-info {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
   flex: 1;
 }
 
-.grimoire-token-dropzone__copy strong {
-  font-family: var(--grimoire-font-heading);
-  font-size: 0.88rem;
-  color: var(--grimoire-gold-bright);
+.nordic-portrait-info strong {
+  font-family: var(--nordic-font-title);
+  font-size: 1rem;
+  color: var(--nordic-text-bright);
 }
 
-.grimoire-token-dropzone__copy p {
+.nordic-portrait-info p {
   margin: 0;
-  font-family: var(--grimoire-font-script);
+  font-family: var(--nordic-font-body);
   font-size: 0.92rem;
-  line-height: 1.35;
-  color: var(--grimoire-parchment-dim);
+  color: var(--nordic-text-muted);
+  line-height: 1.4;
 }
 
-/* --------------------------------------------------------------------------
-   SECTION 2: CIRCULAR STONE/METALLIC SLOTS & AGED WOOD/BRONZE VITAL BARS
-   -------------------------------------------------------------------------- */
-.grimoire-medallion-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.grimoire-medallion {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 12px;
-  border: 1px solid rgba(212, 175, 55, 0.38);
-  border-radius: 12px;
-  background:
-    radial-gradient(circle at 50% 25%, rgba(212, 175, 55, 0.1), transparent 70%),
-    linear-gradient(180deg, #25221e 0%, #171512 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 226, 133, 0.2),
-    0 6px 16px rgba(0, 0, 0, 0.55);
-}
-
-.grimoire-medallion__ring {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  border: 2px solid var(--grimoire-gold);
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 35% 30%, #3d3832, #1c1916 74%);
-  box-shadow:
-    inset 0 0 0 3px rgba(74, 59, 50, 0.85),
-    0 0 14px rgba(212, 175, 55, 0.26);
-}
-
-.grimoire-medallion__abbr {
-  font-family: var(--grimoire-font-heading);
-  font-size: 0.64rem;
-  letter-spacing: 0.14em;
-  color: var(--grimoire-parchment-dim);
-}
-
-.grimoire-medallion__mod {
-  font-family: var(--grimoire-font-heading);
-  font-size: 1.12rem;
-  font-weight: 800;
-  color: var(--grimoire-gold-bright);
-}
-
-.grimoire-medallion__label span {
-  font-family: var(--grimoire-font-heading);
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+.nordic-upload-badge {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 6px 14px;
+  border: 1px solid var(--nordic-bronze-border);
+  border-radius: 4px;
+  background: rgba(26, 33, 45, 0.9);
+  color: var(--nordic-bronze-light);
+  font-family: var(--nordic-font-title);
+  font-size: 0.74rem;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--grimoire-parchment);
+  font-weight: 600;
+  margin-top: 4px;
 }
 
-.grimoire-medallion__controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  justify-content: center;
-}
-
-.grimoire-medallion__controls input {
-  width: 62px !important;
-  text-align: center;
-  font-family: var(--grimoire-font-heading) !important;
-  font-size: 1.05rem !important;
-  font-weight: 700;
-  color: var(--grimoire-parchment);
-  background: rgba(12, 10, 8, 0.86);
-  border: 1px solid rgba(212, 175, 55, 0.48);
-  border-radius: 6px;
-  padding: 5px 6px;
-}
-
-.grimoire-medallion__meta {
-  color: var(--grimoire-parchment-dim);
-  font-size: 0.75rem;
-  text-align: center;
-}
-
-/* Life (PV) & Mana (PM) Progress Bars in Aged Wood & Bronze Frames */
-.grimoire-vitals-stack {
+.nordic-notes-block {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-.grimoire-vital-forged {
+/* ==========================================================================
+   ETAPA 2: ATRIBUTOS (ENGASTES NÓRDICOS DE BRONZE)
+   ========================================================================== */
+.nordic-attributes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.nordic-attr-cell {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid rgba(184, 147, 85, 0.28);
+  border-radius: 6px;
+  background: rgba(14, 18, 25, 0.7);
+  transition: all 0.16s ease;
+}
+
+.nordic-attr-cell:hover {
+  border-color: var(--nordic-bronze);
+  background: rgba(18, 24, 33, 0.9);
+}
+
+.nordic-attr-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border: 1px solid var(--nordic-bronze);
+  border-radius: 6px;
   background:
-    linear-gradient(180deg, rgba(40, 26, 17, 0.92), rgba(22, 15, 10, 0.96)) !important;
-  border: 1.5px solid rgba(212, 175, 55, 0.42) !important;
+    radial-gradient(circle at 50% 30%, rgba(184, 147, 85, 0.22), transparent 75%),
+    #131722;
   box-shadow:
-    inset 0 0 0 1px rgba(74, 59, 50, 0.7),
-    inset 0 0 18px rgba(0, 0, 0, 0.7);
+    inset 0 1px 0 rgba(223, 190, 125, 0.25),
+    0 4px 10px rgba(0, 0, 0, 0.55);
 }
 
-.grimoire-vital-forged .creator-vital-header {
+.nordic-attr-abbr {
+  font-family: var(--nordic-font-title);
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+  color: var(--nordic-bronze);
+  line-height: 1;
+}
+
+.nordic-attr-mod {
+  font-family: var(--nordic-font-title);
+  font-size: 1.18rem;
+  font-weight: 700;
+  color: var(--nordic-text-bright);
+}
+
+.nordic-attr-body {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
 }
 
-.grimoire-vital-input-group {
+.nordic-attr-title {
+  font-family: var(--nordic-font-title);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nordic-text-bright);
+  font-weight: 600;
+}
+
+.nordic-attr-body .nordic-stepper-box input {
+  width: 52px;
+  padding: 6px;
+  font-size: 1rem;
+}
+
+.nordic-attr-body .nordic-stepper-btn {
+  width: 30px;
+  height: 32px;
+  font-size: 0.9rem;
+}
+
+.nordic-attr-meta {
+  font-size: 0.78rem;
+  color: var(--nordic-text-muted);
+}
+
+.nordic-attr-meta strong {
+  color: var(--nordic-bronze-light);
+}
+
+/* ==========================================================================
+   ETAPA 2: VITALIDADE E MANA
+   ========================================================================== */
+.nordic-vitals-stack {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  gap: 18px;
 }
 
-.grimoire-meter-frame {
+.nordic-vital-card {
+  padding: 18px !important;
+  border: 1px solid var(--nordic-bronze-border) !important;
+  border-radius: 6px !important;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(184, 147, 85, 0.06), transparent 75%),
+    rgba(14, 18, 25, 0.8) !important;
+}
+
+.nordic-vital-title {
+  font-family: var(--nordic-font-title);
+  font-size: 0.92rem;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+  color: var(--nordic-text-bright);
+}
+
+.nordic-meter-track {
   position: relative;
-  height: 28px;
-  margin: 10px 0;
-  border: 2px solid var(--grimoire-gold);
-  border-radius: 999px;
-  background:
-    linear-gradient(180deg, #1b110b 0%, #0d0805 100%);
-  box-shadow:
-    inset 0 0 0 2px #4a3b32,
-    inset 0 3px 6px rgba(0, 0, 0, 0.9),
-    0 3px 10px rgba(0, 0, 0, 0.6);
+  height: 26px;
+  margin: 14px 0 8px;
+  border: 1px solid rgba(184, 147, 85, 0.35);
+  border-radius: 4px;
+  background: #0b0e13;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7);
   overflow: hidden;
 }
 
-.grimoire-meter-fill {
+.nordic-meter-bar {
   height: 100%;
-  border-radius: 999px;
-  transition: width 0.3s ease;
+  border-radius: 2px;
+  transition: width 0.25s ease;
 }
 
-.grimoire-meter-fill--hp {
-  background: linear-gradient(90deg, #5e1119 0%, #a82028 55%, #dc3b43 100%);
-  box-shadow: 0 0 14px rgba(220, 59, 67, 0.65);
+.nordic-meter-bar--hp {
+  background: linear-gradient(90deg, #781c1c 0%, #b32d2d 60%, #d93d3d 100%);
+  box-shadow: 0 0 10px rgba(180, 50, 50, 0.5);
 }
 
-.grimoire-meter-fill--mp {
-  background: linear-gradient(90deg, #132c5c 0%, #2358a6 55%, #4287e8 100%);
-  box-shadow: 0 0 14px rgba(66, 135, 232, 0.65);
+.nordic-meter-bar--mp {
+  background: linear-gradient(90deg, #1b4470 0%, #2c6cb0 60%, #4492de 100%);
+  box-shadow: 0 0 10px rgba(60, 130, 200, 0.5);
 }
 
-.grimoire-meter-text {
+.nordic-meter-label {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--grimoire-font-heading);
-  font-size: 0.74rem;
+  font-family: var(--nordic-font-title);
+  font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #fff8e6;
-  text-shadow: 0 1px 3px #000;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 
-/* --------------------------------------------------------------------------
-   SECTION 3 & 4: RUNE CHECKBOXES, CARVED STONE TABLETS & WAX SEAL SUBMIT
-   -------------------------------------------------------------------------- */
-.grimoire-rune-skill {
-  position: relative;
-  border-color: rgba(212, 175, 55, 0.34) !important;
-  background: rgba(24, 19, 15, 0.85) !important;
+/* ==========================================================================
+   ETAPA 3: PERÍCIAS & HABILIDADES
+   ========================================================================== */
+.nordic-skills-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
 }
 
-.grimoire-rune-skill input[type="checkbox"] {
+.nordic-skill-card,
+.nordic-ability-card {
+  display: flex !important;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px !important;
+  border: 1px solid rgba(184, 147, 85, 0.22) !important;
+  border-radius: 5px !important;
+  background: rgba(14, 18, 25, 0.7) !important;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.nordic-skill-card input[type="checkbox"],
+.nordic-ability-card input[type="checkbox"] {
   position: absolute;
   opacity: 0;
   width: 1px;
   height: 1px;
-  pointer-events: none;
 }
 
-.grimoire-rune-checkbox {
+.nordic-skill-card:hover,
+.nordic-ability-card:hover {
+  border-color: var(--nordic-bronze) !important;
+  background: rgba(22, 29, 40, 0.85) !important;
+}
+
+.nordic-skill-card.is-trained,
+.nordic-ability-card.is-selected {
+  border-color: var(--nordic-bronze-light) !important;
+  background:
+    radial-gradient(circle at 10% 50%, rgba(184, 147, 85, 0.16), transparent 85%),
+    rgba(27, 34, 46, 0.95) !important;
+}
+
+.nordic-checkbox-box {
   display: grid;
   place-items: center;
-  flex: 0 0 24px;
-  width: 24px;
-  height: 24px;
-  border: 1px solid var(--grimoire-gold);
-  border-radius: 4px;
-  background: linear-gradient(135deg, #2b1810, #150d09);
-  color: rgba(212, 175, 55, 0.45);
-  font-size: 0.82rem;
-  transition: all 0.18s ease;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border: 1px solid var(--nordic-bronze);
+  border-radius: 3px;
+  background: #10141c;
+  color: var(--nordic-bronze-light);
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
-.creator-skill-option--on .grimoire-rune-checkbox {
-  border-color: var(--grimoire-gold-bright);
-  background: radial-gradient(circle, #185a3d 0%, #0f2e20 100%);
-  color: var(--grimoire-gold-bright);
-  box-shadow: 0 0 10px rgba(212, 175, 55, 0.48);
+.nordic-skill-card.is-trained .nordic-checkbox-box,
+.nordic-ability-card.is-selected .nordic-checkbox-box {
+  background: var(--nordic-bronze-dark);
+  border-color: var(--nordic-bronze-light);
+  color: #fff;
 }
 
-.grimoire-review-scroll h4 {
-  margin: 0 0 10px;
-  font-family: var(--grimoire-font-heading);
-  font-size: 0.95rem;
-  color: var(--grimoire-gold-bright);
+.nordic-abilities-area {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.nordic-future-block {
+  padding: 12px 16px;
+  border: 1px solid rgba(184, 147, 85, 0.2);
+  border-radius: 6px;
+  background: rgba(12, 15, 21, 0.55);
+}
+
+.nordic-future-block h5 {
+  margin: 0 0 8px;
+  font-family: var(--nordic-font-title);
+  font-size: 0.8rem;
+  color: var(--nordic-bronze-light);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+}
+
+.nordic-future-block ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.88rem;
+  color: var(--nordic-text-muted);
+}
+
+.nordic-future-block strong {
+  color: var(--nordic-text-base);
+}
+
+/* Revisão */
+.nordic-review-box {
+  padding: 18px !important;
+  border: 1px solid var(--nordic-bronze-border) !important;
+  border-radius: 6px !important;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(184, 147, 85, 0.06), transparent 75%),
+    rgba(13, 16, 23, 0.9) !important;
+}
+
+.nordic-review-box h4 {
+  margin: 0 0 14px;
+  font-family: var(--nordic-font-title);
+  font-size: 0.96rem;
+  color: var(--nordic-bronze-light);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
-/* Footer Navigation, Carved Stone Tablet Buttons & Wax Seal Submit */
-.grimoire-leaf__footer {
+.nordic-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  font-size: 0.92rem;
+  color: var(--nordic-text-base);
+}
+
+.nordic-review-grid strong {
+  color: var(--nordic-bronze-light);
+  font-family: var(--nordic-font-title);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* ==========================================================================
+   RODAPÉ DE AÇÕES & BOTÕES
+   ========================================================================== */
+.nordic-panel-footer {
   margin-top: auto;
-  padding-top: 16px;
-  border-top: 1px solid rgba(212, 175, 55, 0.26);
+  padding-top: 18px;
+  border-top: 1px solid rgba(184, 147, 85, 0.22);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   flex-wrap: wrap;
 }
 
-.scroll-final-left-actions {
+.nordic-panel-footer--final {
+  margin-top: 14px;
+}
+
+.nordic-footer-left {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 10px;
 }
 
-.scroll-stone-btn {
-  border: 1px solid rgba(212, 175, 55, 0.45) !important;
-  border-radius: 6px !important;
-  background:
-    linear-gradient(180deg, #2c2d35 0%, #1c1e24 60%, #14151a 100%) !important;
-  color: var(--grimoire-parchment) !important;
-  font-family: var(--grimoire-font-heading) !important;
-  font-size: 0.78rem !important;
-  letter-spacing: 0.06em;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 4px 10px rgba(0, 0, 0, 0.55) !important;
-}
-
-.scroll-stone-btn:hover {
-  border-color: var(--grimoire-gold-bright) !important;
-  color: var(--grimoire-gold-bright) !important;
-}
-
-.grimoire-finalize-wrap {
-  position: relative;
+.nordic-action-btn {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px !important;
+  border: 1px solid var(--nordic-bronze) !important;
+  border-radius: 5px !important;
+  background: linear-gradient(180deg, #2c3649 0%, #171d27 100%) !important;
+  color: var(--nordic-bronze-light) !important;
+  font-family: var(--nordic-font-title) !important;
+  font-size: 0.84rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all 0.16s ease;
 }
 
-.grimoire-finalize-btn {
+.nordic-action-btn:hover:not(:disabled) {
+  border-color: var(--nordic-bronze-light) !important;
+  color: var(--nordic-text-bright) !important;
+  background: linear-gradient(180deg, #39465f 0%, #1f2736 100%) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.nordic-sec-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 16px !important;
+  border: 1px solid rgba(184, 147, 85, 0.26) !important;
+  border-radius: 5px !important;
+  background: rgba(18, 22, 30, 0.75) !important;
+  color: var(--nordic-text-muted) !important;
+  font-family: var(--nordic-font-title) !important;
+  font-size: 0.8rem !important;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.nordic-sec-btn:hover:not(:disabled) {
+  border-color: var(--nordic-bronze) !important;
+  color: var(--nordic-text-bright) !important;
+}
+
+.nordic-submit-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 12px 22px !important;
-  border: 1.5px solid var(--grimoire-gold-bright) !important;
-  border-radius: 8px !important;
-  background: linear-gradient(180deg, #f3d266 0%, #c89b28 55%, #8f6812 100%) !important;
-  color: #1c1208 !important;
-  font-family: var(--grimoire-font-heading) !important;
-  font-weight: 800 !important;
+  padding: 12px 26px !important;
+  border: 1px solid var(--nordic-bronze-light) !important;
+  border-radius: 6px !important;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(223, 190, 125, 0.26), transparent 85%),
+    linear-gradient(180deg, #3c4960 0%, #1e2532 100%) !important;
+  color: var(--nordic-text-bright) !important;
+  font-family: var(--nordic-font-title) !important;
+  font-size: 0.9rem !important;
+  font-weight: 700 !important;
   letter-spacing: 0.08em;
+  text-transform: uppercase;
   box-shadow:
-    inset 0 1px 0 rgba(255, 250, 220, 0.65),
-    0 0 22px rgba(212, 175, 55, 0.45),
-    0 6px 18px rgba(0, 0, 0, 0.65) !important;
+    inset 0 1px 0 rgba(223, 190, 125, 0.4),
+    0 4px 18px rgba(0, 0, 0, 0.55) !important;
+  cursor: pointer;
+  transition: all 0.18s ease;
 }
 
-.grimoire-finalize-btn__icon {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #9e1e1e, #4a0909);
-  color: var(--grimoire-gold-bright);
-  border: 1px solid var(--grimoire-gold-bright);
-  font-size: 0.78rem;
+.nordic-submit-btn:hover:not(:disabled) {
+  border-color: #ecd29b !important;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(223, 190, 125, 0.35), transparent 85%),
+    linear-gradient(180deg, #495975 0%, #252e3e 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(223, 190, 125, 0.55),
+    0 6px 22px rgba(0, 0, 0, 0.65) !important;
+  transform: translateY(-1px);
 }
 
-.grimoire-finalize-btn__sub {
-  font-size: 0.68rem;
-  opacity: 0.85;
-  padding-left: 8px;
-  border-left: 1px solid rgba(28, 18, 8, 0.35);
+.nordic-submit-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
 }
 
-/* Magical Particle Outburst on Submit */
-.grimoire-spark-burst {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 10;
+.nordic-submit-icon {
+  font-size: 1.2rem;
+  color: var(--nordic-bronze-light);
+  line-height: 1;
 }
 
-.grimoire-spark-burst span {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--grimoire-gold-bright);
-  box-shadow: 0 0 10px 2px #ffbe42;
-  animation: grimoire-spark-fly 0.82s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-@keyframes grimoire-spark-fly {
-  0% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0);
-    opacity: 0;
-  }
-}
-
-/* --------------------------------------------------------------------------
-   RESPONSIVE BREAKPOINTS (TABLET & MOBILE)
-   -------------------------------------------------------------------------- */
-@media (max-width: 960px) {
-  .grimoire-spread {
-    grid-template-columns: minmax(0, 1fr);
+/* ==========================================================================
+   8. RESPONSIVIDADE EM TELAS MENORES E CELULARES
+   ========================================================================== */
+@media (max-width: 980px) {
+  .nordic-columns-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
   }
 
-  .grimoire-leaf--left {
-    border-right: 0;
-    border-bottom: 1px solid rgba(212, 175, 55, 0.28);
-    box-shadow: none;
+  .nordic-stepper-nav {
+    grid-template-columns: repeat(2, 1fr);
   }
 
-  .grimoire-leaf--right {
-    box-shadow: none;
+  .nordic-review-grid {
+    grid-template-columns: 1fr;
   }
 
-  .grimoire-bookmarks.scroll-section-nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .nordic-creator-viewport {
+    padding: 20px 22px;
   }
 }
 
 @media (max-width: 680px) {
-  .grimoire-modal-overlay {
-    padding: 6px;
+  .nordic-creator-overlay {
+    padding: 8px;
   }
 
-  .grimoire-book-shell.scroll-manuscript-shell {
-    max-height: calc(100svh - 12px);
+  .nordic-creator-modal {
+    max-height: calc(100svh - 16px);
+    border-radius: 6px;
   }
 
-  .scroll-roller {
-    height: 22px;
+  .nordic-creator-header {
+    padding: 14px 16px 12px;
+    gap: 12px;
   }
 
-  .scroll-roller__rod {
-    height: 18px;
-    padding: 0 12px;
+  .nordic-creator-header h2 {
+    font-size: 1.35rem;
   }
 
-  .scroll-roller__finial {
-    width: 18px;
-    height: 22px;
+  .nordic-creator-viewport {
+    padding: 14px 14px 20px;
   }
 
-  .scroll-roller__runes {
-    font-size: 0.56rem;
-    letter-spacing: 0.2em;
+  .nordic-card {
+    padding: 16px;
+    gap: 16px;
   }
 
-  .scroll-parchment-body {
-    margin: 0 6px;
-    padding: 6px;
+  .nordic-duo-fields {
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
 
-  .grimoire-header.scroll-manuscript-header {
-    padding: 10px 12px !important;
-    gap: 8px;
+  .nordic-attributes-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
   }
 
-  .grimoire-header__top {
-    align-items: center;
-    gap: 8px;
-  }
-
-  .grimoire-wax-clasp,
-  .grimoire-header .creator-badge,
-  .scroll-wax-close-btn__text {
-    display: none;
-  }
-
-  .grimoire-close-btn.scroll-wax-close-btn {
-    width: 34px;
-    padding: 0;
-  }
-
-  .grimoire-bookmarks.scroll-section-nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-
-  .grimoire-bookmark {
-    padding: 6px 8px;
-  }
-
-  .grimoire-bookmark__roman {
-    font-size: 0.56rem;
-  }
-
-  .grimoire-bookmark__label {
-    font-size: 0.68rem;
-  }
-
-  .grimoire-leaf {
-    padding: 14px 12px;
-  }
-
-  .grimoire-identity-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .grimoire-token-dropzone {
+  .nordic-portrait-uploader {
     flex-direction: column;
     text-align: center;
-    padding: 14px 12px;
+    padding: 16px;
+    gap: 14px;
   }
 
-  .grimoire-file-trigger-badge {
+  .nordic-portrait-frame {
+    width: 96px;
+    height: 96px;
+  }
+
+  .nordic-upload-badge {
     align-self: center;
   }
 
-  .grimoire-medallion-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .grimoire-vital-forged .creator-vital-header {
+  .nordic-code-input-row {
     flex-direction: column;
-    align-items: stretch;
   }
 
-  .grimoire-vital-input-group {
-    justify-content: space-between;
+  .nordic-stepper-nav {
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
 
-  .grimoire-vital-input-group .creator-vital-input {
-    flex: 1;
-    width: auto;
-    text-align: center;
+  .nordic-step-pill {
+    padding: 8px 12px;
   }
 
-  .grimoire-leaf__footer {
+  .nordic-panel-footer {
     flex-direction: column-reverse;
     align-items: stretch;
+    gap: 10px;
   }
 
-  .scroll-final-left-actions {
-    width: 100%;
+  .nordic-footer-left {
     flex-direction: column;
-  }
-
-  .grimoire-leaf__footer button,
-  .grimoire-finalize-wrap,
-  .grimoire-finalize-btn {
     width: 100%;
-    justify-content: center;
+    gap: 8px;
+  }
+
+  .nordic-action-btn,
+  .nordic-sec-btn,
+  .nordic-submit-btn {
+    width: 100%;
+    padding: 12px !important;
   }
 }
-
-/* ==========================================================================
-   THEME TOGGLE BUTTON & DUAL VISUAL MODES (Light Parchment & Dark Grimoire)
-   Matching the Ancient Parchment / Nordic Stone Tablet Reference Images
-   ========================================================================== */
-
-.grimoire-theme-toggle-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid rgba(212, 175, 55, 0.45);
-  border-radius: 999px;
-  background: rgba(30, 20, 14, 0.75);
-  color: #f3e5ab;
-  font-family: var(--grimoire-font-heading);
-  font-size: 0.74rem;
-  letter-spacing: 0.06em;
-  cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255, 226, 133, 0.22), 0 2px 6px rgba(0,0,0,0.5);
-  transition: all 0.2s ease;
-}
-
-.grimoire-theme-toggle-btn:hover {
-  border-color: #ffd460;
-  color: #fff2bf;
-  transform: translateY(-1px);
-}
-
-/* ==========================================================================
-   THEME 1: SCROLL-THEME--LIGHT (Reference 2: Illuminated Rolled Parchment)
-   Aged warm parchment sheet, curled scroll edges, sepia ink, engraved boxes
-   ========================================================================== */
-
-.scroll-theme--light {
-  /* Roller rods: warm aged birch / golden cedarwood */
-  --light-parchment-bg: #eddcb7;
-  --light-parchment-glow: #f7eed8;
-  --light-parchment-edge: #d3be93;
-  --light-ink-heading: #26170c;
-  --light-ink-body: #3d2919;
-  --light-ink-muted: #69523c;
-  --light-line-engraved: rgba(92, 64, 40, 0.38);
-  --light-line-strong: rgba(74, 47, 25, 0.65);
-  --light-box-bg: rgba(255, 248, 230, 0.52);
-  --light-box-border: rgba(120, 85, 52, 0.32);
-}
-
-.scroll-theme--light .scroll-roller__rod {
-  border-top: 1.5px solid rgba(255, 240, 190, 0.9);
-  border-bottom: 2px solid #362012;
-  background: linear-gradient(180deg, #9b6c43 0%, #caa072 20%, #754b2c 60%, #462814 100%) !important;
-  box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.4), 0 14px 28px rgba(0, 0, 0, 0.65) !important;
-}
-
-.scroll-theme--light .scroll-roller__finial {
-  border-color: #d4a945 !important;
-  background: linear-gradient(180deg, #fff3c2 0%, #d8ad44 38%, #8e681b 75%, #4a3407 100%) !important;
-}
-
-.scroll-theme--light .scroll-parchment-body {
-  border-left: 6px solid #d4be95 !important;
-  border-right: 6px solid #d4be95 !important;
-  border-radius: 4px;
-  background:
-    radial-gradient(ellipse 90% 70% at 50% 30%, #f9f2e2 0%, #eedebf 55%, #dfcaa2 90%, #cfb586 100%) !important;
-  box-shadow:
-    inset 0 18px 24px -8px rgba(115, 80, 45, 0.4),
-    inset 0 -18px 24px -8px rgba(115, 80, 45, 0.4),
-    inset 12px 0 20px -6px rgba(105, 70, 35, 0.28),
-    inset -12px 0 20px -6px rgba(105, 70, 35, 0.28),
-    0 22px 60px rgba(0, 0, 0, 0.72) !important;
-}
-
-.scroll-theme--light .grimoire-form {
-  border: 1px solid rgba(130, 92, 54, 0.35) !important;
-  background: transparent !important;
-}
-
-.scroll-theme--light .grimoire-header.scroll-manuscript-header {
-  border-bottom: 2px double rgba(110, 75, 42, 0.45) !important;
-  background:
-    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.22), transparent 75%),
-    linear-gradient(180deg, rgba(238, 222, 191, 0.95) 0%, rgba(228, 209, 175, 0.95) 100%) !important;
-}
-
-.scroll-theme--light .creator-kicker {
-  color: #7a542b !important;
-}
-
-.scroll-theme--light .grimoire-header h2 {
-  color: #24160c !important;
-  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.6) !important;
-}
-
-.scroll-theme--light .creator-subtitle {
-  color: #5d432b !important;
-}
-
-.scroll-theme--light .creator-subtitle strong {
-  color: #8c2a1e !important;
-}
-
-.scroll-theme--light .grimoire-theme-toggle-btn {
-  background: rgba(245, 235, 215, 0.85);
-  border-color: #9c7546;
-  color: #3b2413;
-  box-shadow: 0 2px 5px rgba(90, 60, 30, 0.2);
-}
-
-.scroll-theme--light .creator-badge {
-  background: rgba(235, 220, 195, 0.9) !important;
-  border-color: #9c7546 !important;
-  color: #4b301a !important;
-}
-
-.scroll-theme--light .grimoire-close-btn.scroll-wax-close-btn {
-  background: linear-gradient(180deg, #87281f 0%, #5e1610 100%) !important;
-  border-color: #50130d !important;
-  color: #fff2e0 !important;
-}
-
-/* Light Theme Navigation Pills (Tab-style Engraved Parchment Buttons) */
-.scroll-theme--light .grimoire-bookmarks.scroll-section-nav {
-  gap: 8px;
-}
-
-.scroll-theme--light .grimoire-bookmark {
-  border: 1px solid rgba(120, 85, 50, 0.4) !important;
-  background: rgba(246, 237, 219, 0.72) !important;
-  color: #422d1b !important;
-  box-shadow: 0 2px 4px rgba(95, 65, 35, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.75);
-}
-
-.scroll-theme--light .grimoire-bookmark__roman {
-  color: #7d4f23 !important;
-}
-
-.scroll-theme--light .grimoire-bookmark__label {
-  color: #2d1c0f !important;
-}
-
-.scroll-theme--light .grimoire-bookmark:hover {
-  border-color: #7b4f23 !important;
-  background: rgba(255, 250, 238, 0.95) !important;
-}
-
-.scroll-theme--light .grimoire-bookmark.is-active {
-  border-color: #5c3815 !important;
-  background: linear-gradient(180deg, #2a1b10 0%, #1c1109 100%) !important;
-  color: #f7eed8 !important;
-  box-shadow: 0 3px 8px rgba(40, 20, 10, 0.45) !important;
-}
-
-.scroll-theme--light .grimoire-bookmark.is-active .grimoire-bookmark__roman {
-  color: #e5b955 !important;
-}
-
-.scroll-theme--light .grimoire-bookmark.is-active .grimoire-bookmark__label {
-  color: #fff6e4 !important;
-}
-
-/* Light Theme Viewport and Leaves */
-.scroll-theme--light .grimoire-book-viewport.scroll-manuscript-viewport {
-  background:
-    radial-gradient(ellipse at 50% 25%, #fcf8ee 0%, #f4e8cc 60%, #e6d3ad 100%) !important;
-}
-
-.scroll-theme--light .grimoire-leaf {
-  background: transparent !important;
-  color: #2f1d10 !important;
-}
-
-.scroll-theme--light .grimoire-leaf--left {
-  border-right: 1px solid rgba(135, 95, 55, 0.32) !important;
-  box-shadow: inset -14px 0 22px -12px rgba(100, 68, 36, 0.18) !important;
-}
-
-.scroll-theme--light .grimoire-leaf--right {
-  box-shadow: inset 14px 0 22px -12px rgba(100, 68, 36, 0.18) !important;
-}
-
-.scroll-theme--light .grimoire-leaf__header {
-  border-bottom: 1px solid rgba(135, 95, 55, 0.35) !important;
-}
-
-.scroll-theme--light .grimoire-leaf__folio {
-  color: #8c5625 !important;
-}
-
-.scroll-theme--light .grimoire-leaf__header h3 {
-  color: #241407 !important;
-}
-
-.scroll-theme--light .creator-skill-hint,
-.scroll-theme--light .creator-field-hint,
-.scroll-theme--light .grimoire-section-box p {
-  color: #543924 !important;
-}
-
-/* Engraved Light Boxes */
-.scroll-theme--light .grimoire-section-box,
-.scroll-theme--light .grimoire-stat-card,
-.scroll-theme--light .grimoire-vital-forged,
-.scroll-theme--light .grimoire-summary-card,
-.scroll-theme--light .grimoire-token-dropzone {
-  border: 1px solid rgba(130, 92, 54, 0.34) !important;
-  background: rgba(255, 250, 238, 0.62) !important;
-  box-shadow: inset 0 1px 3px rgba(110, 75, 40, 0.12), 0 2px 6px rgba(110, 75, 40, 0.08) !important;
-}
-
-.scroll-theme--light .field span,
-.scroll-theme--light .creator-field-label {
-  color: #4b301a !important;
-}
-
-.scroll-theme--light input[type="text"],
-.scroll-theme--light input[type="number"],
-.scroll-theme--light select,
-.scroll-theme--light textarea {
-  border: 1px solid rgba(115, 80, 45, 0.45) !important;
-  background: rgba(255, 253, 246, 0.88) !important;
-  color: #1e1108 !important;
-  box-shadow: inset 0 1px 3px rgba(80, 50, 25, 0.15) !important;
-}
-
-.scroll-theme--light input:focus,
-.scroll-theme--light select:focus,
-.scroll-theme--light textarea:focus {
-  border-color: #852b1e !important;
-  outline: 2px solid rgba(133, 43, 30, 0.3) !important;
-}
-
-.scroll-theme--light .creator-code-submit-btn {
-  background: linear-gradient(180deg, #2b1c10 0%, #170e08 100%) !important;
-  border-color: #4a301a !important;
-  color: #f7eed8 !important;
-}
-
-.scroll-theme--light .grimoire-medallion-item {
-  border: 1px solid rgba(130, 92, 54, 0.36) !important;
-  background: rgba(255, 250, 238, 0.58) !important;
-  color: #2d1c0f !important;
-}
-
-.scroll-theme--light .grimoire-medallion-item:hover {
-  border-color: #824f24 !important;
-  background: rgba(255, 255, 250, 0.95) !important;
-}
-
-.scroll-theme--light .grimoire-medallion-item.is-selected {
-  border-color: #852b1e !important;
-  background: linear-gradient(180deg, rgba(133, 43, 30, 0.12) 0%, rgba(255, 248, 235, 0.9) 100%) !important;
-  box-shadow: 0 0 10px rgba(133, 43, 30, 0.22) !important;
-}
-
-.scroll-theme--light .grimoire-medallion-label {
-  color: #241407 !important;
-}
-
-.scroll-theme--light .grimoire-medallion-badge {
-  background: rgba(220, 200, 170, 0.6) !important;
-  color: #5c3818 !important;
-}
-
-.scroll-theme--light .grimoire-leaf__footer {
-  border-top: 1px solid rgba(135, 95, 55, 0.32) !important;
-  background: rgba(235, 218, 185, 0.5) !important;
-}
-
-.scroll-theme--light .grimoire-turn-page-btn {
-  border: 1px solid rgba(120, 85, 50, 0.45) !important;
-  background: rgba(246, 237, 219, 0.85) !important;
-  color: #3b2513 !important;
-}
-
-.scroll-theme--light .grimoire-finalize-btn {
-  background: linear-gradient(180deg, #91271b 0%, #5e160e 100%) !important;
-  border-color: #4a100a !important;
-  color: #fff4e5 !important;
-  box-shadow: 0 6px 16px rgba(120, 30, 20, 0.45) !important;
-}
-
-/* ==========================================================================
-   THEME 2: SCROLL-THEME--DARK (Reference 1: Nordic Carved Stone & Dark Wood)
-   Deep obsidian, carved wood grain, bright gold runes, torchlit highlights
-   ========================================================================== */
-
-.scroll-theme--dark .scroll-roller__rod {
-  border-top: 1.5px solid rgba(212, 175, 55, 0.5) !important;
-  border-bottom: 2px solid #0d0805 !important;
-  background: linear-gradient(180deg, #2b1c14 0%, #422a1d 22%, #1a100a 60%, #0d0704 100%) !important;
-}
-
-.scroll-theme--dark .scroll-parchment-body {
-  border-left: 5px solid #6b4d24 !important;
-  border-right: 5px solid #6b4d24 !important;
-  background:
-    radial-gradient(circle at 50% 15%, rgba(65, 40, 24, 0.4), transparent 60%),
-    linear-gradient(180deg, #18110b 0%, #130d08 45%, #0e0905 100%) !important;
-  box-shadow:
-    inset 0 16px 30px -10px rgba(0, 0, 0, 0.95),
-    inset 0 -16px 30px -10px rgba(0, 0, 0, 0.95),
-    inset 0 0 0 1px rgba(212, 175, 55, 0.28),
-    0 24px 70px rgba(0, 0, 0, 0.95) !important;
-}
-
-.scroll-theme--dark .grimoire-header.scroll-manuscript-header {
-  border-bottom: 1.5px solid rgba(212, 175, 55, 0.35) !important;
-  background:
-    radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.16), transparent 70%),
-    linear-gradient(90deg, #111a15 0%, #16241c 50%, #111a15 100%) !important;
-}
-
-.scroll-theme--dark .grimoire-bookmark.is-active {
-  border-color: #ffdf78 !important;
-  background: linear-gradient(180deg, #382012 0%, #1d1009 100%) !important;
-  box-shadow: 0 0 16px rgba(212, 175, 55, 0.38) !important;
-}
-
-.scroll-theme--dark .grimoire-book-viewport.scroll-manuscript-viewport {
-  background:
-    radial-gradient(ellipse at 50% 30%, rgba(46, 28, 16, 0.25) 0%, transparent 70%),
-    #130e09 !important;
-}
-
-.scroll-theme--dark .grimoire-leaf {
-  background:
-    radial-gradient(circle at 50% 15%, rgba(212, 175, 55, 0.04), transparent 65%),
-    linear-gradient(180deg, #1d1610 0%, #150f0a 100%) !important;
-}
-
-.scroll-theme--dark .grimoire-section-box,
-.scroll-theme--dark .grimoire-stat-card,
-.scroll-theme--dark .grimoire-vital-forged,
-.scroll-theme--dark .grimoire-summary-card,
-.scroll-theme--dark .grimoire-token-dropzone {
-  border: 1px solid rgba(212, 175, 55, 0.26) !important;
-  background: rgba(18, 13, 9, 0.75) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 230, 150, 0.12), 0 4px 12px rgba(0, 0, 0, 0.6) !important;
-}
-

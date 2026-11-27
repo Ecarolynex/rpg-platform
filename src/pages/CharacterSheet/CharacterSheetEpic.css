@@ -1,42 +1,50 @@
 ﻿@import url("https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap");
 
 /* ==========================================================
-   RPG Platform — CharacterSheet Epic Theme (Refinado)
-   Identidade: Verde-petróleo profundo, pedra mineral, ouro ancestral,
-   iluminação âmbar mística, rubi para vida e azul arcano para mana.
+   RPG Platform — CharacterSheet Epic Theme (Nordic Dark Brutalist)
+   Identidade: Carvão profundo, grafite sombrio, pedra cinzelada,
+   bronze envelhecido rúnico e runas talhadas.
    ========================================================== */
 
 .sheet {
-  --sheet-accent: #d4af37;
-  --sheet-accent-strong: #f0dba2;
-  --sheet-border: rgba(199, 166, 108, 0.42);
+  --sheet-accent: #c49f62;
+  --sheet-accent-strong: #dfbe7d;
+  --sheet-border: rgba(184, 147, 85, 0.28);
 
-  --ep-ouro: #f0dba2;
-  --ep-ouro-forte: #d4af37;
-  --ep-ouro-escuro: #8c733e;
-  --ep-bronze: #5a482b;
-  --ep-petroleo-fundo: #071210;
-  --ep-petroleo-card: #0c1c18;
-  --ep-petroleo-elevado: #132a24;
-  --ep-marfim: #f4efe9;
-  --ep-suave: #a8b8b0;
+  --ep-ouro: #dfbe7d;
+  --ep-ouro-forte: #b89355;
+  --ep-ouro-escuro: #5a4422;
+  --ep-bronze: #8a6733;
+
+  /* Carvão nórdico e grafite brutalista escuro puro */
+  --ep-bg-deep: #080a0e;
+  --ep-bg-charcoal: #0c0f14;
+  --ep-bg-card: #11151c;
+  --ep-bg-elevado: #161b24;
+  --ep-bg-field: #090b0f;
+
+  --ep-marfim: #f2ece1;
+  --ep-suave: #9e978c;
+  --ep-faint: #5a544a;
+
   --ep-titulo: var(--font-title, "Cinzel", Georgia, serif);
   --ep-corpo: var(--font-body, "EB Garamond", serif);
 }
 
 .ep-folio {
   background: 
-    radial-gradient(ellipse 90% 60% at 50% 0%, rgba(26, 61, 53, 0.22) 0%, transparent 75%),
-    linear-gradient(180deg, #091714 0%, var(--ep-petroleo-fundo) 100%);
-  border: 1px solid rgba(199, 166, 108, 0.45);
-  border-radius: 12px;
+    radial-gradient(ellipse 90% 45% at 50% 0%, rgba(184, 147, 85, 0.05) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 80% at 50% 100%, rgba(0, 0, 0, 0.7) 0%, transparent 100%),
+    linear-gradient(180deg, #10141a 0%, #080a0e 100%);
+  border: 1px solid rgba(184, 147, 85, 0.28);
+  border-radius: 8px;
   overflow: hidden;
   color: var(--ep-marfim);
   box-shadow: 
-    0 20px 50px rgba(0, 0, 0, 0.85),
-    0 0 35px rgba(12, 35, 29, 0.5),
-    inset 0 0 35px rgba(0, 0, 0, 0.85),
-    inset 0 1px 0 rgba(240, 219, 162, 0.15);
+    0 28px 72px rgba(0, 0, 0, 0.96),
+    0 0 50px rgba(0, 0, 0, 0.9),
+    inset 0 0 45px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(223, 190, 125, 0.15);
   position: relative;
 }
 
@@ -51,17 +59,17 @@
 .ep-topo {
   position: relative;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  min-height: 200px;
-  padding: 28px 26px 22px;
+  gap: 24px;
+  min-height: 250px;
+  padding: 30px 32px 26px;
   background: 
-    radial-gradient(ellipse 70% 65% at 50% 20%, rgba(212, 175, 55, 0.14) 0%, transparent 68%),
-    radial-gradient(circle at 12% 40%, rgba(30, 80, 70, 0.25) 0%, transparent 50%),
-    linear-gradient(180deg, #132823 0%, #0a1714 100%);
-  border-bottom: 1px solid rgba(199, 166, 108, 0.35);
-  box-shadow: inset 0 -10px 20px rgba(0, 0, 0, 0.45);
+    radial-gradient(ellipse 70% 65% at 50% 15%, rgba(184, 147, 85, 0.08) 0%, transparent 68%),
+    radial-gradient(circle at 10% 40%, rgba(20, 24, 32, 0.4) 0%, transparent 50%),
+    linear-gradient(180deg, #131720 0%, #0a0d12 100%);
+  border-bottom: 1px solid rgba(184, 147, 85, 0.28);
+  box-shadow: inset 0 -10px 24px rgba(0, 0, 0, 0.7);
 }
 
 .ep-paisagem {
@@ -88,27 +96,40 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   flex: none;
 }
 
 .ep-retrato {
-  width: 100px;
-  height: 100px;
+  width: 110px;
+  height: 110px;
   border-radius: 50%;
   border: 2px solid var(--ep-ouro-forte);
-  background: radial-gradient(circle at 35% 30%, #362916 0%, #0c1c18 78%);
+  background: 
+    radial-gradient(circle at 35% 30%, rgba(184, 147, 85, 0.25) 0%, transparent 70%),
+    radial-gradient(circle at 50% 50%, var(--ep-bg-elevado) 0%, var(--ep-bg-deep) 100%);
   color: var(--ep-ouro);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   font-family: var(--ep-titulo);
-  font-size: 40px;
+  font-size: 42px;
+  font-weight: 700;
   box-shadow: 
-    0 0 20px rgba(212, 175, 55, 0.45),
-    0 6px 18px rgba(0, 0, 0, 0.9),
-    inset 0 0 14px rgba(0, 0, 0, 0.85);
+    0 0 24px rgba(184, 147, 85, 0.35),
+    0 10px 24px rgba(0, 0, 0, 0.95),
+    inset 0 0 16px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(223, 190, 125, 0.4);
+  transition: all 0.2s ease;
+}
+
+.ep-retrato:hover {
+  border-color: var(--ep-ouro);
+  box-shadow: 
+    0 0 30px rgba(223, 190, 125, 0.5),
+    0 12px 28px rgba(0, 0, 0, 0.95),
+    inset 0 0 18px rgba(0, 0, 0, 0.85);
 }
 
 .ep-retrato-img {
@@ -326,13 +347,13 @@
   margin: 0 26px 18px;
   padding: 20px 22px;
   background: 
-    radial-gradient(ellipse at 50% 10%, rgba(26, 58, 50, 0.25) 0%, transparent 60%),
-    linear-gradient(180deg, var(--ep-petroleo-card) 0%, #081412 100%);
-  border: 1px solid rgba(199, 166, 108, 0.28);
-  border-radius: 8px;
+    radial-gradient(ellipse at 50% 10%, rgba(184, 147, 85, 0.04) 0%, transparent 60%),
+    linear-gradient(180deg, var(--ep-bg-card) 0%, var(--ep-bg-deep) 100%);
+  border: 1px solid rgba(184, 147, 85, 0.22);
+  border-radius: 6px;
   box-shadow: 
-    0 6px 20px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(240, 219, 162, 0.08);
+    0 8px 24px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(223, 190, 125, 0.08);
 }
 
 .ep-blocos .ep-card {
@@ -342,7 +363,7 @@
 .ep-card-head {
   margin-bottom: 16px;
   text-align: center;
-  border-bottom: 1px solid rgba(199, 166, 108, 0.18);
+  border-bottom: 1px solid rgba(184, 147, 85, 0.18);
   padding-bottom: 10px;
 }
 
@@ -350,11 +371,11 @@
   margin: 0;
   font-family: var(--ep-titulo);
   font-weight: 600;
-  font-size: 15px;
-  letter-spacing: 0.16em;
+  font-size: 14px;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--ep-ouro);
-  text-shadow: 0 0 12px rgba(212, 175, 55, 0.35);
+  text-shadow: 0 0 10px rgba(184, 147, 85, 0.25);
 }
 
 /* ---------- atributos esculpidos em relevo heráldico ---------- */
@@ -372,21 +393,21 @@
   gap: 4px;
   padding: 16px 10px;
   background: 
-    radial-gradient(circle at 50% 15%, rgba(212, 175, 55, 0.08) 0%, transparent 65%),
-    linear-gradient(180deg, var(--ep-petroleo-elevado) 0%, #0b1a17 100%);
-  border: 1px solid rgba(199, 166, 108, 0.35);
-  border-radius: 6px;
+    radial-gradient(circle at 50% 15%, rgba(184, 147, 85, 0.05) 0%, transparent 65%),
+    linear-gradient(180deg, var(--ep-bg-elevado) 0%, var(--ep-bg-charcoal) 100%);
+  border: 1px solid rgba(184, 147, 85, 0.25);
+  border-radius: 4px;
   box-shadow: 
-    inset 0 2px 8px rgba(0, 0, 0, 0.8),
-    0 3px 10px rgba(0, 0, 0, 0.5);
+    inset 0 2px 8px rgba(0, 0, 0, 0.85),
+    0 4px 12px rgba(0, 0, 0, 0.6);
   transition: all 0.2s ease;
 }
 
 .ep-attr:hover {
-  border-color: rgba(212, 175, 55, 0.7);
+  border-color: rgba(223, 190, 125, 0.6);
   box-shadow: 
-    inset 0 2px 8px rgba(0, 0, 0, 0.8),
-    0 0 14px rgba(212, 175, 55, 0.25);
+    inset 0 2px 8px rgba(0, 0, 0, 0.85),
+    0 0 16px rgba(184, 147, 85, 0.2);
   transform: translateY(-1px);
 }
 

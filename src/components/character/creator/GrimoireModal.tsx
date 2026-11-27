@@ -1,4 +1,4 @@
-﻿import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+﻿import { motion, useReducedMotion } from "motion/react";
 import {
   useEffect,
   useRef,
@@ -118,54 +118,35 @@ export interface GrimoireModalProps {
 
 type ScrollSectionMode = 1 | 2 | 3 | "all";
 
-const SCROLL_SECTIONS: {
+const STEPS: {
   page: 1 | 2 | 3;
   roman: string;
   title: string;
   subtitle: string;
+  badge: string;
 }[] = [
   {
     page: 1,
     roman: "I",
     title: "Campanha & Identidade",
-    subtitle: "Pacto de mesa, linhagem, retrato em cera e crônica",
+    subtitle: "Pacto de mesa, linhagem, vocação e retrato",
+    badge: "Origens",
   },
   {
     page: 2,
     roman: "II",
     title: "Atributos & Vitalidade",
-    subtitle: "Medalhões de pedra/metal e reservas vitais em madeira e bronze",
+    subtitle: "Engastes de bronze e reservas vitais",
+    badge: "Poder",
   },
   {
     page: 3,
     roman: "III",
     title: "Perícias & Selo",
-    subtitle: "Runas de proficiência, talentos de classe e selo real",
+    subtitle: "Runas de proficiência, talentos e consagração",
+    badge: "Consagração",
   },
 ];
-
-const SPARK_PARTICLES = Array.from({ length: 18 }, (_, i) => {
-  const angle = (i / 18) * Math.PI * 2;
-  const distance = 58 + (i % 3) * 26;
-  return {
-    id: i,
-    tx: `${Math.cos(angle) * distance}px`,
-    ty: `${Math.sin(angle) * distance}px`,
-  };
-});
-
-const RUSTLE_PARTICLES = Array.from({ length: 22 }, (_, i) => {
-  const side = i % 2 === 0 ? -1 : 1;
-  return {
-    id: i,
-    left: `${8 + ((i * 19) % 84)}%`,
-    top: `${12 + ((i * 29) % 76)}%`,
-    dx: `${side * (28 + (i % 5) * 14)}px`,
-    dy: `${(i % 2 === 0 ? -1 : 1) * (18 + (i % 4) * 12)}px`,
-    delay: `${(i % 6) * 0.04}s`,
-    size: `${3 + (i % 4)}px`,
-  };
-});
 
 function rotuloAtributo(valor: string): string {
   const porChave = ATTRIBUTE_CONFIG.find((item) => String(item.key) === valor);
@@ -219,22 +200,10 @@ export function GrimoireModal({
   const [currentSection, setCurrentSection] = useState<ScrollSectionMode>(1);
   const [sabedoriaLocal, setSabedoriaLocal] = useState<number>(draft.sabedoria ?? 10);
   const [isDraggingToken, setIsDraggingToken] = useState(false);
-  const [sealBurst, setSealBurst] = useState(false);
   const [isRollingUp, setIsRollingUp] = useState(false);
-  const [rustleKey, setRustleKey] = useState(0);
   const [stepGateError, setStepGateError] = useState("");
   const [hoveredRaceHint, setHoveredRaceHint] = useState(false);
   const [hoveredClassHint, setHoveredClassHint] = useState(false);
-  const [scrollTheme, setScrollTheme] = useState<"light" | "dark">(() => {
-    return (localStorage.getItem("elementum_scroll_theme") as "light" | "dark") || "light";
-  });
-  const toggleScrollTheme = () => {
-    setScrollTheme((prev) => {
-      const next = prev === "light" ? "dark" : "light";
-      localStorage.setItem("elementum_scroll_theme", next);
-      return next;
-    });
-  };
   const closeTimerRef = useRef<number | null>(null);
   const campaignCodeInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -243,7 +212,6 @@ export function GrimoireModal({
       setIsRollingUp(false);
       setCurrentSection(1);
       setStepGateError("");
-      setRustleKey((prev) => prev + 1);
       playScrollUnrollSound();
     }
     return () => {
@@ -278,6 +246,8 @@ export function GrimoireModal({
       "Caminho marcial ou arcano de Elementum."
     : "Selecione uma classe para revelar seus bônus e talentos.";
 
+  const selectedCampaignObj = campaigns.find((c) => c.id === selectedCampaignId);
+
   async function goToSection(targetSection: ScrollSectionMode) {
     if (targetSection === currentSection) return;
 
@@ -287,7 +257,6 @@ export function GrimoireModal({
         if (linked === true) {
           setStepGateError("");
           setCurrentSection(targetSection);
-          setRustleKey((prev) => prev + 1);
           playScrollUnrollSound();
           return;
         }
@@ -306,7 +275,6 @@ export function GrimoireModal({
 
     setStepGateError("");
     setCurrentSection(targetSection);
-    setRustleKey((prev) => prev + 1);
     playScrollUnrollSound();
   }
 
@@ -317,12 +285,11 @@ export function GrimoireModal({
       return;
     }
     setIsRollingUp(true);
-    setRustleKey((prev) => prev + 1);
     playScrollRollUpSound();
     closeTimerRef.current = window.setTimeout(() => {
       setIsRollingUp(false);
       onClose();
-    }, 560);
+    }, 280);
   }
 
   function stepAge(delta: number) {
@@ -342,9 +309,7 @@ export function GrimoireModal({
   }
 
   async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
-    setSealBurst(true);
     playMagicSealSound();
-    setTimeout(() => setSealBurst(false), 900);
     await onSubmit(event);
   }
 
@@ -356,342 +321,213 @@ export function GrimoireModal({
         ? "Carregando regras..."
         : "Salvar personagem";
 
-  const activeRoman =
-    currentSection === "all"
-      ? "I–III"
-      : SCROLL_SECTIONS[currentSection - 1].roman;
-
   const isSectionVisible = (sec: 1 | 2 | 3) =>
     currentSection === "all" || currentSection === sec;
 
   const modalContent = (
     <div
-      className={`grimoire-modal-overlay${isRollingUp ? " is-rolling-up" : ""}`}
+      className={`nordic-creator-overlay${isRollingUp ? " is-closing" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="grimoire-creator-heading"
     >
-      {/* ====================================================================
-          SILK RIBBON & WAX SEAL ANIMATION LAYER (Unties on open, wraps on close)
-         ==================================================================== */}
-      <div className="scroll-ribbon-stage" aria-hidden="true">
-        {/* Left Crimson & Gold Silk Ribbon Tail */}
-        <motion.div
-          className="scroll-ribbon-band scroll-ribbon-band--left"
-          initial={reduceMotion ? { opacity: 0 } : { x: 0, scaleX: 1, opacity: 1 }}
-          animate={
-            isRollingUp
-              ? { x: 0, scaleX: 1, opacity: [0, 1, 1, 0] }
-              : { x: -520, scaleX: 1.18, opacity: 0 }
-          }
-          transition={{
-            duration: reduceMotion ? 0.05 : isRollingUp ? 0.52 : 0.62,
-            ease: [0.22, 1, 0.36, 1],
-          }}
-        />
+      <div className="nordic-creator-backdrop" onClick={handleRequestClose} aria-hidden="true" />
 
-        {/* Right Crimson & Gold Silk Ribbon Tail */}
-        <motion.div
-          className="scroll-ribbon-band scroll-ribbon-band--right"
-          initial={reduceMotion ? { opacity: 0 } : { x: 0, scaleX: 1, opacity: 1 }}
-          animate={
-            isRollingUp
-              ? { x: 0, scaleX: 1, opacity: [0, 1, 1, 0] }
-              : { x: 520, scaleX: 1.18, opacity: 0 }
-          }
-          transition={{
-            duration: reduceMotion ? 0.05 : isRollingUp ? 0.52 : 0.62,
-            ease: [0.22, 1, 0.36, 1],
-          }}
-        />
-
-        {/* Center Silk Knot & Royal Wax Seal */}
-        <motion.div
-          className="scroll-ribbon-knot"
-          initial={
-            reduceMotion
-              ? { opacity: 0 }
-              : { scale: 1.15, rotate: 0, y: 0, opacity: 1 }
-          }
-          animate={
-            isRollingUp
-              ? { scale: [0.6, 1.08, 0.9], rotate: [18, 0, -6], opacity: [0, 1, 0] }
-              : { scale: 0.45, rotate: -28, y: 80, opacity: 0 }
-          }
-          transition={{
-            duration: reduceMotion ? 0.05 : isRollingUp ? 0.54 : 0.56,
-            ease: [0.22, 1, 0.36, 1],
-          }}
-        >
-          <span className="scroll-ribbon-knot__emblem">⚜</span>
-        </motion.div>
-      </div>
-
-      {/* Soft Parchment Rustling & Fiber Particles */}
-      <div key={`rustle-${rustleKey}`} className="scroll-rustle-particles" aria-hidden="true">
-        {RUSTLE_PARTICLES.map((p) => (
-          <span
-            key={p.id}
-            className="scroll-rustle-mote"
-            style={
-              {
-                left: p.left,
-                top: p.top,
-                width: p.size,
-                height: p.size,
-                animationDelay: p.delay,
-                "--dx": p.dx,
-                "--dy": p.dy,
-              } as React.CSSProperties
-            }
-          />
-        ))}
-      </div>
-
-      {/* ====================================================================
-          ANCIENT MAGICAL PARCHMENT SCROLL CONTAINER (Rolls Out & Rolls Up)
-         ==================================================================== */}
       <motion.div
-        className={`grimoire-book-shell scroll-manuscript-shell scroll-theme--${scrollTheme}`}
-        initial={
-          reduceMotion
-            ? { opacity: 0 }
-            : {
-                opacity: 0,
-                scaleY: 0.05,
-                scaleX: 0.78,
-                y: 12,
-              }
-        }
+        className="nordic-creator-modal"
+        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98, y: 12 }}
         animate={
           isRollingUp
-            ? {
-                opacity: 0,
-                scaleY: 0.04,
-                scaleX: 0.74,
-                y: 16,
-              }
-            : {
-                opacity: 1,
-                scaleY: 1,
-                scaleX: 1,
-                y: 0,
-              }
+            ? { opacity: 0, scale: 0.98, y: 8 }
+            : { opacity: 1, scale: 1, y: 0 }
         }
         transition={{
-          duration: reduceMotion ? 0.12 : isRollingUp ? 0.52 : 0.68,
-          delay: reduceMotion || isRollingUp ? 0 : 0.12,
+          duration: reduceMotion ? 0.08 : 0.25,
           ease: [0.16, 1, 0.3, 1],
         }}
       >
-        {/* TOP WOOD & BRONZE SCROLL ROLLER WITH CARVED GOLD FINIALS */}
-        <div className="scroll-roller scroll-roller--top" aria-hidden="true"><div className="scroll-roller__trim" /></div>
-
-        {/* UNROLLED PARCHMENT SHEET BODY */}
-        <div className="scroll-parchment-body">
-          {/* Decorative Corner Accents */}
-
-          <form className="character-creator grimoire-form" onSubmit={handleFormSubmit}>
-            {/* Deep Emerald & Gold Illuminated Scroll Header */}
-            <header className="creator-banner grimoire-header scroll-manuscript-header">
-              <div className="grimoire-header__top">
-                <div className="grimoire-header__titles">
+        <form className="nordic-creator-form" onSubmit={handleFormSubmit}>
+          {/* ====================================================================
+              TOP BAR: Refined Hierarchy & Modern Stepper
+             ==================================================================== */}
+          <header className="nordic-creator-header">
+            <div className="nordic-header-main">
+              <div className="nordic-header-titles">
+                <div className="nordic-header-kicker">
+                  <span className="nordic-kicker-rune" aria-hidden="true">ᛟ</span>
                   <span className="creator-kicker">
-                    Pergaminho Ancestral de Linhagens · Seção {activeRoman}
+                    Criação de Personagem · {currentSection === "all" ? "Visão Completa" : `Etapa ${STEPS[Number(currentSection) - 1].roman} de III`}
                   </span>
-                  <h2 id="grimoire-creator-heading">Criação de personagem</h2>
-                  {selectedCampaignId && (
-                    <p className="creator-subtitle">
-                      Campanha vinculada:{" "}
-                      <strong>
-                        {campaigns.find((c) => c.id === selectedCampaignId)?.nome}
-                      </strong>
-                    </p>
-                  )}
                 </div>
-
-                <div className="grimoire-header__actions">
-                  <div
-                    className="grimoire-wax-clasp"
-                    aria-hidden="true"
-                    title="Selo Real de Elementum"
-                  >
-                    <div className="grimoire-wax-clasp__medal">
-                      <span>⚜</span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="grimoire-theme-toggle-btn"
-                    onClick={toggleScrollTheme}
-                    title={scrollTheme === "light" ? "Mudar para Grimório (Modo Escuro)" : "Mudar para Pergaminho (Modo Claro)"}
-                    aria-label="Alternar tema do pergaminho"
-                  >
-                    <span aria-hidden="true">{scrollTheme === "light" ? "Grimório" : "Pergaminho"}</span>
-                  </button>
-                  <span className="creator-badge">Elementum</span>
-                  <button
-                    type="button"
-                    className="grimoire-close-btn scroll-wax-close-btn"
-                    onClick={handleRequestClose}
-                    disabled={saving}
-                    aria-label="Fechar pergaminho"
-                    title="Enrolar e fechar pergaminho"
-                  >
-                    <span aria-hidden="true">✕</span>
-                    <span className="scroll-wax-close-btn__text">Fechar</span>
-                  </button>
-                </div>
+                <h2 id="grimoire-creator-heading">Criação de personagem</h2>
+                {selectedCampaignId ? (
+                  <p className="creator-subtitle">
+                    Campanha vinculada:{" "}
+                    <strong>{selectedCampaignObj?.nome || "Carregando..."}</strong>
+                    {selectedCampaignObj?.sistema ? ` · ${selectedCampaignObj.sistema}` : ""}
+                  </p>
+                ) : (
+                  <p className="creator-subtitle">
+                    Configure os traços e atributos do seu herói para dar início à jornada.
+                  </p>
+                )}
               </div>
 
-              {/* Scroll Section Seals Navigation */}
-              <nav className="grimoire-bookmarks scroll-section-nav" aria-label="Seções do Pergaminho">
-                {SCROLL_SECTIONS.map((item) => {
-                  const active = currentSection === item.page;
-                  const locked = item.page !== 1 && !selectedCampaignId;
-                  return (
-                    <button
-                      key={item.page}
-                      type="button"
-                      className={`grimoire-bookmark${active ? " is-active" : ""}${
-                        locked ? " is-locked" : ""
-                      }`}
-                      onClick={() => void goToSection(item.page)}
-                      aria-current={active ? "step" : undefined}
-                      title={
-                        locked
-                          ? "Vincule o código da campanha na Seção I para desbloquear"
-                          : item.subtitle
-                      }
-                    >
-                      <span className="grimoire-bookmark__roman">
-                        Seção {item.roman} {locked ? " (bloqueado)" : ""}
-                      </span>
-                      <span className="grimoire-bookmark__label">{item.title}</span>
-                    </button>
-                  );
-                })}
+              <div className="nordic-header-controls">
+                <span className="creator-badge">Elementum RPG</span>
                 <button
                   type="button"
-                  className={`grimoire-bookmark grimoire-bookmark--all${
-                    currentSection === "all" ? " is-active" : ""
-                  }${!selectedCampaignId ? " is-locked" : ""}`}
-                  onClick={() => void goToSection("all")}
-                  aria-current={currentSection === "all" ? "step" : undefined}
-                  title={
-                    !selectedCampaignId
-                      ? "Vincule o código da campanha na Seção I para desbloquear"
-                      : "Visualizar todas as seções desenroladas"
-                  }
+                  className="nordic-close-btn"
+                  onClick={handleRequestClose}
+                  disabled={saving}
+                  aria-label="Fechar janela de criação"
+                  title="Fechar"
                 >
-                  <span className="grimoire-bookmark__roman">
-                    Pergaminho {!selectedCampaignId ? " (bloqueado)" : ""}
-                  </span>
-                  <span className="grimoire-bookmark__label">Visão Completa</span>
+                  <span aria-hidden="true">✕</span>
                 </button>
-              </nav>
-            </header>
+              </div>
+            </div>
 
-            {/* Unrolled Manuscript Viewport */}
-            <div className="grimoire-book-viewport scroll-manuscript-viewport">
-              <AnimatePresence mode="sync" initial={false}>
-                <motion.div
-                  key={`scroll-wave-${String(currentSection)}`}
-                  className="scroll-unroll-wave-fx"
-                  initial={
-                    reduceMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0.65, scaleY: 0.12, transformOrigin: "top center" }
-                  }
-                  animate={{ opacity: 0, scaleY: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{
-                    duration: reduceMotion ? 0.05 : 0.48,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
-                  aria-hidden="true"
-                />
-              </AnimatePresence>
+            {/* Stepper Navigation */}
+            <nav className="nordic-stepper-nav" aria-label="Etapas da Criação">
+              {STEPS.map((step) => {
+                const isActive = currentSection === step.page;
+                const isLocked = step.page !== 1 && !selectedCampaignId;
+                const isPassed = !isLocked && typeof currentSection === "number" && currentSection > step.page;
 
-              {/* ============================================================
-                  SECTION 1: CAMPANHA & IDENTIDADE
-                 ============================================================ */}
-              <div
-                className={`grimoire-spread${
-                  isSectionVisible(1)
-                    ? " grimoire-spread--active"
-                    : " grimoire-spread--hidden"
-                }`}
-                data-page="1"
+                return (
+                  <button
+                    key={step.page}
+                    type="button"
+                    className={`nordic-step-pill${isActive ? " is-active" : ""}${
+                      isLocked ? " is-locked" : ""
+                    }${isPassed ? " is-passed" : ""}`}
+                    onClick={() => void goToSection(step.page)}
+                    aria-current={isActive ? "step" : undefined}
+                    title={
+                      isLocked
+                        ? "Vincule o código da campanha na Etapa I para desbloquear"
+                        : step.subtitle
+                    }
+                  >
+                    <div className="nordic-step-indicator" aria-hidden="true">
+                      {isPassed ? "✓" : step.roman}
+                    </div>
+                    <div className="nordic-step-texts">
+                      <span className="nordic-step-roman">
+                        Etapa {step.roman}
+                        {isLocked ? " (bloqueado)" : ""}
+                      </span>
+                      <span className="nordic-step-label">{step.title}</span>
+                    </div>
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                className={`nordic-step-pill nordic-step-pill--all${
+                  currentSection === "all" ? " is-active" : ""
+                }${!selectedCampaignId ? " is-locked" : ""}`}
+                onClick={() => void goToSection("all")}
+                aria-current={currentSection === "all" ? "step" : undefined}
+                title={
+                  !selectedCampaignId
+                    ? "Vincule o código da campanha na Etapa I para desbloquear"
+                    : "Exibir todas as seções simultaneamente"
+                }
               >
-                {/* LEFT COLUMN: Campaign & Core Identity */}
-                <section className="grimoire-leaf grimoire-leaf--left">
-                  <div className="grimoire-leaf__header">
-                    <span className="grimoire-leaf__folio">Seção I · Parte A</span>
+                <div className="nordic-step-indicator" aria-hidden="true">≡</div>
+                <div className="nordic-step-texts">
+                  <span className="nordic-step-roman">
+                    Visão Geral {!selectedCampaignId ? " (bloqueado)" : ""}
+                  </span>
+                  <span className="nordic-step-label">Todas as Etapas</span>
+                </div>
+              </button>
+            </nav>
+          </header>
+
+          {/* ====================================================================
+              BODY VIEWPORT: Generous spacing & clean Scandinavian panels
+             ==================================================================== */}
+          <div className="nordic-creator-viewport">
+            {/* ETAPA 1: CAMPANHA & IDENTIDADE */}
+            <section
+              className={`nordic-step-panel grimoire-spread${
+                isSectionVisible(1) ? " is-visible grimoire-spread--active" : " is-hidden grimoire-spread--hidden"
+              }`}
+              data-page="1"
+            >
+              <div className="nordic-columns-grid">
+                {/* COLUNA ESQUERDA: Pacto de Campanha & Dados Centrais */}
+                <div className="nordic-card">
+                  <div className="nordic-card-header">
+                    <span className="nordic-card-tag">Pacto de Mesa</span>
                     <h3>1. Campanha & Identidade</h3>
+                    <p className="nordic-card-hint">
+                      Conecte-se à mesa do Mestre informando o código de convite ou escolhendo entre suas campanhas ativas.
+                    </p>
                   </div>
 
-                  {/* Campaign Code + Selection */}
-                  <div className="grimoire-section-box">
-                    <p className="creator-skill-hint">
-                      Selecione uma campanha ativa ou vincule o código real fornecido pelo Mestre.
-                    </p>
-
-                    <div className="creator-code-join-box">
-                      <label className="field">
-                        <span>Vincular por código de convite</span>
-                        <div className="creator-code-input-row">
-                          <input
-                            ref={campaignCodeInputRef}
-                            id="creator-campaign-code-input"
-                            type="text"
-                            placeholder="Ex.: ABC12345"
-                            value={creatorJoinCode}
-                            aria-label="Código de convite da campanha"
-                            onChange={(e) => {
-                              setStepGateError("");
-                              onChangeJoinCode(e.target.value.toUpperCase());
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                if (creatorJoinCode.trim() && !creatorCodeBusy) {
-                                  void onJoinCampaignByCode();
-                                }
+                  {/* Vínculo por código */}
+                  <div className="nordic-campaign-box">
+                    <label className="field" htmlFor="creator-campaign-code-input">
+                      <span className="nordic-field-label">Vincular por código de convite</span>
+                      <div className="nordic-code-input-row">
+                        <input
+                          ref={campaignCodeInputRef}
+                          id="creator-campaign-code-input"
+                          type="text"
+                          placeholder="Ex.: ABC12345"
+                          value={creatorJoinCode}
+                          aria-label="Código de convite da campanha"
+                          onChange={(e) => {
+                            setStepGateError("");
+                            onChangeJoinCode(e.target.value.toUpperCase());
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              if (creatorJoinCode.trim() && !creatorCodeBusy) {
+                                void onJoinCampaignByCode();
                               }
-                            }}
-                            disabled={creatorCodeBusy}
-                          />
-                          <button
-                            type="button"
-                            className="btn-primary grimoire-gold-btn"
-                            disabled={creatorCodeBusy || !creatorJoinCode.trim()}
-                            onClick={() => void onJoinCampaignByCode()}
-                          >
-                            {creatorCodeBusy ? "Vinculando..." : "Vincular Código"}
-                          </button>
-                        </div>
-                      </label>
-                      {stepGateError && (
-                        <p className="creator-code-error grimoire-step-gate-alert" role="alert">
-                          {stepGateError}
-                        </p>
-                      )}
-                      {creatorCodeError && (
-                        <p className="creator-code-error" role="alert">
-                          {creatorCodeError}
-                        </p>
-                      )}
-                      {creatorCodeSuccess && (
-                        <p className="creator-code-success">{creatorCodeSuccess}</p>
-                      )}
-                    </div>
+                            }
+                          }}
+                          disabled={creatorCodeBusy}
+                        />
+                        <button
+                          type="button"
+                          className="btn-primary nordic-action-btn"
+                          disabled={creatorCodeBusy || !creatorJoinCode.trim()}
+                          onClick={() => void onJoinCampaignByCode()}
+                        >
+                          {creatorCodeBusy ? "Vinculando..." : "Vincular Código"}
+                        </button>
+                      </div>
+                    </label>
 
+                    {stepGateError && (
+                      <p className="creator-code-error nordic-gate-alert" role="alert">
+                        {stepGateError}
+                      </p>
+                    )}
+                    {creatorCodeError && (
+                      <p className="creator-code-error" role="alert">
+                        {creatorCodeError}
+                      </p>
+                    )}
+                    {creatorCodeSuccess && (
+                      <p className="creator-code-success">{creatorCodeSuccess}</p>
+                    )}
+
+                    {/* Seleção de campanhas ativas */}
                     {eligibleCampaigns.length > 0 ? (
-                      <div className="creator-campaign-list-section">
-                        <label className="field">
-                          <span>Vincular a uma campanha (opcional)</span>
+                      <div className="nordic-campaign-picker">
+                        <label className="field" htmlFor="nordic-campaign-select">
+                          <span className="nordic-field-label">Vincular a uma campanha (opcional)</span>
                           <select
+                            id="nordic-campaign-select"
                             value={selectedCampaignId}
                             onChange={(event) => onSelectCampaign(event.target.value)}
                           >
@@ -702,47 +538,44 @@ export function GrimoireModal({
                               </option>
                             ))}
                           </select>
-
-                          {selectedCampaignId &&
-                            campaignRulesState.campaignId === selectedCampaignId &&
-                            campaignRulesState.status === "loading" && (
-                              <span role="status" className="grimoire-rules-loading">
-                                Carregando regras da campanha...
-                              </span>
-                            )}
-                          {selectedCampaignId &&
-                            campaignRulesState.campaignId === selectedCampaignId &&
-                            campaignRulesState.status === "error" && (
-                              <span className="dashboard-status" role="alert">
-                                {campaignRulesState.message}{" "}
-                                <button
-                                  type="button"
-                                  className="btn-ghost"
-                                  onClick={onRetryCampaignRules}
-                                >
-                                  Tentar carregar novamente
-                                </button>
-                              </span>
-                            )}
                         </label>
 
-                        <div className="creator-campaign-cards">
+                        {selectedCampaignId &&
+                          campaignRulesState.campaignId === selectedCampaignId &&
+                          campaignRulesState.status === "loading" && (
+                            <span role="status" className="nordic-rules-status">
+                              Carregando regras da campanha...
+                            </span>
+                          )}
+
+                        {selectedCampaignId &&
+                          campaignRulesState.campaignId === selectedCampaignId &&
+                          campaignRulesState.status === "error" && (
+                            <span className="dashboard-status" role="alert">
+                              {campaignRulesState.message}{" "}
+                              <button
+                                type="button"
+                                className="btn-ghost"
+                                onClick={onRetryCampaignRules}
+                              >
+                                Tentar carregar novamente
+                              </button>
+                            </span>
+                          )}
+
+                        <div className="nordic-camp-chips">
                           {eligibleCampaigns.map((camp) => {
                             const isSelected = selectedCampaignId === camp.id;
                             return (
                               <button
                                 key={camp.id}
                                 type="button"
-                                className={
-                                  isSelected
-                                    ? "creator-camp-card creator-camp-card--selected"
-                                    : "creator-camp-card"
-                                }
+                                className={`nordic-camp-chip${isSelected ? " is-selected" : ""}`}
                                 onClick={() => onSelectCampaign(camp.id)}
                               >
-                                <div className="creator-camp-card-top">
+                                <div className="nordic-camp-chip-title">
                                   <strong>{camp.nome}</strong>
-                                  <span className="creator-camp-tag">
+                                  <span className="nordic-camp-chip-tag">
                                     {camp.sistema || "Elementum"}
                                   </span>
                                 </div>
@@ -754,10 +587,9 @@ export function GrimoireModal({
                         </div>
                       </div>
                     ) : (
-                      <div className="creator-campaign-alert" role="alert">
+                      <div className="nordic-empty-campaign-alert" role="alert">
                         <p>
-                          Você ainda não participa de nenhuma campanha ativa. Digite o código de
-                          convite acima para ingressar na mesa do seu Mestre.
+                          Você ainda não participa de nenhuma campanha ativa. Digite o código de convite acima para ingressar na mesa do seu Mestre.
                         </p>
                         <Link to="/campanhas" className="btn-ghost">
                           Ver minhas campanhas
@@ -766,28 +598,28 @@ export function GrimoireModal({
                     )}
                   </div>
 
-                  {/* Core Identity Fields */}
-                  <div className="field-grid grimoire-identity-grid">
-                    <label className="field field-wide">
-                      <span>Nome do personagem</span>
+                  {/* Campos de Identidade Básica */}
+                  <div className="nordic-form-fields">
+                    <label className="field field-wide" htmlFor="nome-personagem">
+                      <span className="nordic-field-label">Nome do personagem</span>
                       <input
                         id="nome-personagem"
-                        className="grimoire-name-input"
-                        placeholder="Ex.: Elira Fenra, Sor Vaelen..."
+                        className="nordic-input-highlight"
+                        placeholder="Ex.: Ragnar Lodbrok, Freydis, Sor Vaelen..."
                         {...textProps("nome")}
                       />
                     </label>
 
-                    {/* Race Dropdown with Custom Scroll Tooltip */}
-                    <div
-                      className="field grimoire-select-field"
-                      onMouseEnter={() => setHoveredRaceHint(true)}
-                      onMouseLeave={() => setHoveredRaceHint(false)}
-                    >
-                      <label htmlFor="grimoire-raca-select">
-                        <span>Raça</span>
-                      </label>
-                      <div className="grimoire-select-wrap">
+                    <div className="nordic-duo-fields">
+                      {/* Raça */}
+                      <div
+                        className="field"
+                        onMouseEnter={() => setHoveredRaceHint(true)}
+                        onMouseLeave={() => setHoveredRaceHint(false)}
+                      >
+                        <label htmlFor="grimoire-raca-select">
+                          <span className="nordic-field-label">Raça</span>
+                        </label>
                         <select
                           id="grimoire-raca-select"
                           aria-label="Raça"
@@ -801,25 +633,22 @@ export function GrimoireModal({
                             </option>
                           ))}
                         </select>
+                        {hoveredRaceHint && (
+                          <div className="nordic-hover-hint" role="tooltip">
+                            <strong>{draft.raca || "Linhagens"}:</strong> {raceBonusDescription}
+                          </div>
+                        )}
                       </div>
-                      {hoveredRaceHint && (
-                        <div className="grimoire-select-tooltip" role="tooltip">
-                          <strong>{draft.raca || "Linhagens do Reino"}:</strong>{" "}
-                          {raceBonusDescription}
-                        </div>
-                      )}
-                    </div>
 
-                    {/* Class Dropdown with Custom Scroll Tooltip */}
-                    <div
-                      className="field grimoire-select-field"
-                      onMouseEnter={() => setHoveredClassHint(true)}
-                      onMouseLeave={() => setHoveredClassHint(false)}
-                    >
-                      <label htmlFor="grimoire-classe-select">
-                        <span>Classe</span>
-                      </label>
-                      <div className="grimoire-select-wrap">
+                      {/* Classe */}
+                      <div
+                        className="field"
+                        onMouseEnter={() => setHoveredClassHint(true)}
+                        onMouseLeave={() => setHoveredClassHint(false)}
+                      >
+                        <label htmlFor="grimoire-classe-select">
+                          <span className="nordic-field-label">Classe</span>
+                        </label>
                         <select
                           id="grimoire-classe-select"
                           aria-label="Classe"
@@ -842,120 +671,128 @@ export function GrimoireModal({
                             </option>
                           ))}
                         </select>
+                        {hoveredClassHint && (
+                          <div className="nordic-hover-hint" role="tooltip">
+                            <strong>{draft.classe || "Vocação"}:</strong> {classBonusDescription}
+                          </div>
+                        )}
                       </div>
-                      {hoveredClassHint && (
-                        <div className="grimoire-select-tooltip" role="tooltip">
-                          <strong>{draft.classe || "Vocação Heroica"}:</strong>{" "}
-                          {classBonusDescription}
-                        </div>
-                      )}
                     </div>
 
                     <div className="field field-wide">
-                      <span>Sobre a classe</span>
+                      <span className="nordic-field-label">Sobre a classe</span>
                       <ClassInfoBox
                         info={infoClasse}
                         mensagemVazia="Escolha uma classe para ver a descrição e os bônus."
                       />
                     </div>
 
-                    {/* Level with Medieval +/- Increment Arrows */}
-                    <div className="field">
-                      <label htmlFor="nivel-personagem">
-                        <span>Nível</span>
-                      </label>
-                      <div className="grimoire-stepper">
-                        <button
-                          type="button"
-                          className="grimoire-stepper__btn"
-                          aria-label="Diminuir nível"
-                          onClick={() => updateDraft("nivel", Math.max(1, nivelNum - 1))}
-                        >
-                          −
-                        </button>
-                        <input
-                          id="nivel-personagem"
-                          aria-label="Nível"
-                          type="number"
-                          min={1}
-                          max={20}
-                          value={draft.nivel}
-                          onChange={(event) =>
-                            updateDraft("nivel", Number(event.target.value) || 1)
-                          }
-                        />
-                        <button
-                          type="button"
-                          className="grimoire-stepper__btn"
-                          aria-label="Aumentar nível"
-                          onClick={() => updateDraft("nivel", Math.min(20, nivelNum + 1))}
-                        >
-                          +
-                        </button>
+                    <div className="nordic-duo-fields">
+                      {/* Nível */}
+                      <div className="field">
+                        <label htmlFor="nivel-personagem">
+                          <span className="nordic-field-label">Nível</span>
+                        </label>
+                        <div className="nordic-stepper-box">
+                          <button
+                            type="button"
+                            className="nordic-stepper-btn"
+                            aria-label="Diminuir nível"
+                            onClick={() => updateDraft("nivel", Math.max(1, nivelNum - 1))}
+                          >
+                            −
+                          </button>
+                          <input
+                            id="nivel-personagem"
+                            aria-label="Nível"
+                            type="number"
+                            min={1}
+                            max={20}
+                            value={draft.nivel}
+                            onChange={(event) =>
+                              updateDraft("nivel", Number(event.target.value) || 1)
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="nordic-stepper-btn"
+                            aria-label="Aumentar nível"
+                            onClick={() => updateDraft("nivel", Math.min(20, nivelNum + 1))}
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Idade */}
+                      <div className="field">
+                        <label htmlFor="idade-personagem">
+                          <span className="nordic-field-label">Idade</span>
+                        </label>
+                        <div className="nordic-stepper-box">
+                          <button
+                            type="button"
+                            className="nordic-stepper-btn"
+                            aria-label="Diminuir idade"
+                            onClick={() => stepAge(-1)}
+                          >
+                            −
+                          </button>
+                          <input
+                            id="idade-personagem"
+                            aria-label="Idade"
+                            placeholder="24 anos"
+                            {...textProps("idade")}
+                          />
+                          <button
+                            type="button"
+                            className="nordic-stepper-btn"
+                            aria-label="Aumentar idade"
+                            onClick={() => stepAge(1)}
+                          >
+                            +
+                          </button>
+                        </div>
                       </div>
                     </div>
 
-                    {/* Age with Medieval +/- Increment Arrows */}
-                    <div className="field">
-                      <label htmlFor="idade-personagem">
-                        <span>Idade</span>
-                      </label>
-                      <div className="grimoire-stepper">
-                        <button
-                          type="button"
-                          className="grimoire-stepper__btn"
-                          aria-label="Diminuir idade"
-                          onClick={() => stepAge(-1)}
-                        >
-                          −
-                        </button>
+                    <div className="nordic-duo-fields">
+                      <label className="field" htmlFor="origem-personagem">
+                        <span className="nordic-field-label">Origem</span>
                         <input
-                          id="idade-personagem"
-                          aria-label="Idade"
-                          placeholder="24 anos"
-                          {...textProps("idade")}
+                          id="origem-personagem"
+                          placeholder="Reino, clã, guilda..."
+                          {...textProps("origem")}
                         />
-                        <button
-                          type="button"
-                          className="grimoire-stepper__btn"
-                          aria-label="Aumentar idade"
-                          onClick={() => stepAge(1)}
-                        >
-                          +
-                        </button>
-                      </div>
+                      </label>
+
+                      <label className="field" htmlFor="defeito-personagem">
+                        <span className="nordic-field-label">Defeito</span>
+                        <input
+                          id="defeito-personagem"
+                          placeholder="Fraqueza ou fardo..."
+                          {...textProps("defeito")}
+                        />
+                      </label>
                     </div>
-
-                    <label className="field">
-                      <span>Origem</span>
-                      <input
-                        placeholder="Peste, guilda, reino..."
-                        {...textProps("origem")}
-                      />
-                    </label>
-
-                    <label className="field">
-                      <span>Defeito</span>
-                      <input
-                        placeholder="Qual fraqueza o acompanha?"
-                        {...textProps("defeito")}
-                      />
-                    </label>
                   </div>
-                </section>
+                </div>
 
-                {/* RIGHT COLUMN: Wax-Seal Avatar Frame & Handwritten Ink Notes */}
-                <section className="grimoire-leaf grimoire-leaf--right">
-                  <div className="grimoire-leaf__header">
-                    <span className="grimoire-leaf__folio">Seção I · Parte B</span>
-                    <h3>2. Retrato, Feições e Crônica</h3>
+                {/* COLUNA DIREITA: Retrato com Super Destaque & Crônica */}
+                <div className="nordic-card">
+                  <div className="nordic-card-header">
+                    <span className="nordic-card-tag">Feições & Traços</span>
+                    <h3>2. Retrato e Crônica</h3>
+                    <p className="nordic-card-hint">
+                      Defina a aparência visual do herói e registre as marcas da sua história.
+                    </p>
                   </div>
 
-                  {/* Character Avatar Upload Frame with Wax-Seal Border */}
+                  {/* Retrato Destaque Heroico Refinado */}
                   <div className="field field-wide">
-                    <span>Foto do personagem (opcional)</span>
+                    <span className="nordic-field-label">Foto do personagem (opcional)</span>
                     <label
-                      className={`grimoire-token-dropzone${
+                      className={`nordic-portrait-uploader${
                         isDraggingToken ? " is-dragging" : ""
                       }`}
                       onDragOver={(e) => {
@@ -965,28 +802,28 @@ export function GrimoireModal({
                       onDragLeave={() => setIsDraggingToken(false)}
                       onDrop={handleTokenDrop}
                     >
-                      <div className="grimoire-wax-frame">
+                      <div className="nordic-portrait-frame">
                         {portraitPreview ? (
                           <img
-                            className="creator-photo-preview grimoire-wax-frame__img"
+                            className="creator-photo-preview nordic-portrait-img"
                             src={portraitPreview}
                             alt="Prévia da foto"
                           />
                         ) : (
-                          <div className="grimoire-wax-frame__placeholder" aria-hidden="true">
-                            <span>⚜</span>
-                            <small>Selo</small>
+                          <div className="nordic-portrait-empty" aria-hidden="true">
+                            <span className="nordic-portrait-rune">ᚠ</span>
+                            <small>Sem Retrato</small>
                           </div>
                         )}
                       </div>
-                      <div className="grimoire-token-dropzone__copy">
-                        <strong>Retrato ou Token do Aventureiro</strong>
+
+                      <div className="nordic-portrait-info">
+                        <strong>Retrato ou Token do Personagem</strong>
                         <p>
-                          Arraste uma iluminura para esta moldura de selo de cera ou clique
-                          para escolher dos seus pergaminhos.
+                          Arraste uma imagem diretamente para a moldura ou clique para carregar do seu dispositivo.
                         </p>
-                        <span className="grimoire-file-trigger-badge" aria-hidden="true">
-                          ✦ Escolher Iluminura
+                        <span className="nordic-upload-badge" aria-hidden="true">
+                          ✦ Escolher Imagem
                         </span>
                         <input
                           type="file"
@@ -998,87 +835,87 @@ export function GrimoireModal({
                     </label>
                   </div>
 
-                  <div className="grimoire-parchment-notes">
-                    <label className="field field-wide">
-                      <span>Qualidades</span>
+                  <div className="nordic-notes-block">
+                    <label className="field field-wide" htmlFor="qualidades-personagem">
+                      <span className="nordic-field-label">Qualidades</span>
                       <textarea
-                        className="grimoire-script-textarea"
+                        id="qualidades-personagem"
+                        className="nordic-textarea"
                         rows={2}
-                        placeholder="Corajoso, leal, curioso, juramentado..."
+                        placeholder="Leal, vigilante, estrategista, juramentado..."
                         {...textProps("qualidades")}
                       />
                     </label>
 
-                    <label className="field field-wide">
-                      <span>Aparência</span>
+                    <label className="field field-wide" htmlFor="aparencia-personagem">
+                      <span className="nordic-field-label">Aparência</span>
                       <textarea
-                        className="grimoire-script-textarea"
+                        id="aparencia-personagem"
+                        className="nordic-textarea"
                         rows={3}
-                        placeholder="Olhos, cicatrizes, manto de viagem, insígnias..."
+                        placeholder="Olhos penetrantes, cicatriz de batalha, cota de malha gasta..."
                         {...textProps("aparencia")}
                       />
                     </label>
 
-                    <label className="field field-wide">
-                      <span>História do personagem</span>
+                    <label className="field field-wide" htmlFor="historia-personagem">
+                      <span className="nordic-field-label">História do personagem</span>
                       <textarea
                         id="historia-personagem"
-                        className="grimoire-script-textarea grimoire-script-textarea--tall"
-                        rows={5}
-                        placeholder="Descreva como ele chegou ao mundo de Elementum..."
+                        className="nordic-textarea nordic-textarea--tall"
+                        rows={4}
+                        placeholder="Descreva a jornada e as origens que o trouxeram até aqui..."
                         {...textProps("historia")}
                       />
                     </label>
                   </div>
 
                   {currentSection !== "all" && (
-                    <div className="grimoire-leaf__footer">
+                    <div className="nordic-panel-footer">
                       <button
                         type="button"
-                        className="btn-ghost scroll-stone-btn"
+                        className="btn-ghost nordic-sec-btn"
                         onClick={handleRequestClose}
                         disabled={saving}
                       >
-                        ✕ Enrolar e Fechar
+                        ✕ Fechar
                       </button>
                       <button
                         type="button"
-                        className="btn-primary grimoire-next-page-btn"
+                        className="btn-primary nordic-action-btn"
+                        aria-label="Desenrolar Seção II: Atributos & Vitalidade"
                         disabled={creatorCodeBusy}
                         onClick={() => void goToSection(2)}
                       >
                         {creatorCodeBusy
-                          ? "Validando Código..."
-                          : "Desenrolar Seção II: Atributos & Vitalidade ➔"}
+                          ? "Validando..."
+                          : "Avançar: Atributos & Vitalidade ➔"}
                       </button>
                     </div>
                   )}
-                </section>
+                </div>
               </div>
+            </section>
 
-              {/* ============================================================
-                  SECTION 2: ATRIBUTOS & VITALIDADE
-                 ============================================================ */}
-              <div
-                className={`grimoire-spread${
-                  isSectionVisible(2)
-                    ? " grimoire-spread--active"
-                    : " grimoire-spread--hidden"
-                }`}
-                data-page="2"
-              >
-                {/* LEFT COLUMN: Circular Stone/Metallic Attribute Slots */}
-                <section className="grimoire-leaf grimoire-leaf--left">
-                  <div className="grimoire-leaf__header">
-                    <span className="grimoire-leaf__folio">Seção II · Parte A</span>
+            {/* ETAPA 2: ATRIBUTOS & VITALIDADE */}
+            <section
+              className={`nordic-step-panel grimoire-spread${
+                isSectionVisible(2) ? " is-visible grimoire-spread--active" : " is-hidden grimoire-spread--hidden"
+              }`}
+              data-page="2"
+            >
+              <div className="nordic-columns-grid">
+                {/* COLUNA ESQUERDA: Atributos Primários */}
+                <div className="nordic-card">
+                  <div className="nordic-card-header">
+                    <span className="nordic-card-tag">Forja da Linhagem</span>
                     <h3>3. Atributos Primários</h3>
+                    <p className="nordic-card-hint">
+                      Distribua os pilares físicos e mentais. O engaste de bronze destaca o bônus ou penalidade no teste.
+                    </p>
                   </div>
-                  <p className="creator-skill-hint">
-                    Forje os pilares físicos e mentais do seu personagem. Os engastes circulares
-                    de pedra e bronze exibem o valor total e o modificador de teste.
-                  </p>
 
-                  <div className="grimoire-medallion-grid">
+                  <div className="nordic-attributes-grid">
                     {ATTRIBUTE_CONFIG.map(({ key, label, abbr }) => {
                       const baseVal = Number(draft[key]) || 10;
                       const finalVal = liveCharacterStats.attributesFinal[key];
@@ -1086,136 +923,139 @@ export function GrimoireModal({
                       const modStr = formatarModificador(modificador(finalVal));
 
                       return (
-                        <div key={key} className="grimoire-medallion">
-                          <div className="grimoire-medallion__ring">
-                            <span className="grimoire-medallion__abbr">{abbr}</span>
-                            <span className="grimoire-medallion__mod">{modStr}</span>
+                        <div key={key} className="nordic-attr-cell">
+                          <div className="nordic-attr-badge">
+                            <span className="nordic-attr-abbr">{abbr}</span>
+                            <span className="nordic-attr-mod">{modStr}</span>
                           </div>
 
-                          <label htmlFor={`attr-${key}`} className="grimoire-medallion__label">
-                            <span>{label}</span>
-                          </label>
+                          <div className="nordic-attr-body">
+                            <label htmlFor={`attr-${key}`} className="nordic-attr-title">
+                              <span>{label}</span>
+                            </label>
 
-                          <div className="grimoire-medallion__controls">
-                            <button
-                              type="button"
-                              className="grimoire-stepper__btn"
-                              aria-label={`Diminuir ${label}`}
-                              onClick={() =>
-                                updateAttribute(key, Math.max(1, baseVal - 1))
-                              }
-                            >
-                              −
-                            </button>
-                            <input
-                              id={`attr-${key}`}
-                              aria-label={label}
-                              type="number"
-                              min={1}
-                              max={20}
-                              value={draft[key]}
-                              onChange={(event) =>
-                                updateAttribute(key, Number(event.target.value) || 1)
-                              }
-                            />
-                            <button
-                              type="button"
-                              className="grimoire-stepper__btn"
-                              aria-label={`Aumentar ${label}`}
-                              onClick={() =>
-                                updateAttribute(key, Math.min(20, baseVal + 1))
-                              }
-                            >
-                              +
-                            </button>
+                            <div className="nordic-stepper-box">
+                              <button
+                                type="button"
+                                className="nordic-stepper-btn"
+                                aria-label={`Diminuir ${label}`}
+                                onClick={() =>
+                                  updateAttribute(key, Math.max(1, baseVal - 1))
+                                }
+                              >
+                                −
+                              </button>
+                              <input
+                                id={`attr-${key}`}
+                                aria-label={label}
+                                type="number"
+                                min={1}
+                                max={20}
+                                value={draft[key]}
+                                onChange={(event) =>
+                                  updateAttribute(key, Number(event.target.value) || 1)
+                                }
+                              />
+                              <button
+                                type="button"
+                                className="nordic-stepper-btn"
+                                aria-label={`Aumentar ${label}`}
+                                onClick={() =>
+                                  updateAttribute(key, Math.min(20, baseVal + 1))
+                                }
+                              >
+                                +
+                              </button>
+                            </div>
+
+                            <small className="nordic-attr-meta">
+                              Total: <strong>{finalVal}</strong>
+                              {bonusVal !== 0
+                                ? ` (${bonusVal > 0 ? "+" : ""}${bonusVal} bônus)`
+                                : ""}
+                            </small>
                           </div>
-
-                          <small className="grimoire-medallion__meta">
-                            Total: {finalVal} ({modStr})
-                            {bonusVal !== 0
-                              ? ` · Bônus ${bonusVal > 0 ? "+" : ""}${bonusVal}`
-                              : ""}
-                          </small>
                         </div>
                       );
                     })}
 
-                    {/* 6th Classical Tabletop Medallion: Sabedoria */}
-                    <div className="grimoire-medallion">
-                      <div className="grimoire-medallion__ring">
-                        <span className="grimoire-medallion__abbr">SAB</span>
-                        <span className="grimoire-medallion__mod">
+                    {/* Sabedoria */}
+                    <div className="nordic-attr-cell">
+                      <div className="nordic-attr-badge">
+                        <span className="nordic-attr-abbr">SAB</span>
+                        <span className="nordic-attr-mod">
                           {formatarModificador(modificador(sabedoriaLocal))}
                         </span>
                       </div>
 
-                      <label htmlFor="attr-sabedoria" className="grimoire-medallion__label">
-                        <span>Sabedoria</span>
-                      </label>
+                      <div className="nordic-attr-body">
+                        <label htmlFor="attr-sabedoria" className="nordic-attr-title">
+                          <span>Sabedoria</span>
+                        </label>
 
-                      <div className="grimoire-medallion__controls">
-                        <button
-                          type="button"
-                          className="grimoire-stepper__btn"
-                          aria-label="Diminuir Sabedoria"
-                          onClick={() =>
-                            setSabedoriaLocal((val) => Math.max(1, val - 1))
-                          }
-                        >
-                          −
-                        </button>
-                        <input
-                          id="attr-sabedoria"
-                          aria-label="Sabedoria"
-                          type="number"
-                          min={1}
-                          max={20}
-                          value={sabedoriaLocal}
-                          onChange={(event) =>
-                            setSabedoriaLocal(
-                              Math.max(1, Math.min(20, Number(event.target.value) || 10)),
-                            )
-                          }
-                        />
-                        <button
-                          type="button"
-                          className="grimoire-stepper__btn"
-                          aria-label="Aumentar Sabedoria"
-                          onClick={() =>
-                            setSabedoriaLocal((val) => Math.min(20, val + 1))
-                          }
-                        >
-                          +
-                        </button>
-                      </div>
-
-                      <small className="grimoire-medallion__meta">
-                        Total: {sabedoriaLocal} ({formatarModificador(modificador(sabedoriaLocal))}) · Espírito
-                      </small>
-                    </div>
-                  </div>
-                </section>
-
-                {/* RIGHT COLUMN: Life (PV) & Mana (PM) in Aged Wood & Bronze Frames */}
-                <section className="grimoire-leaf grimoire-leaf--right">
-                  <div className="grimoire-leaf__header">
-                    <span className="grimoire-leaf__folio">Seção II · Parte B</span>
-                    <h3>4. Vitalidade e Mana</h3>
-                  </div>
-                  <p className="creator-skill-hint">
-                    Os valores máximos sugeridos iniciam em 200 PV / 200 PM mais bônus de
-                    classe, engastados em molduras de madeira nobre e bronze antigo.
-                  </p>
-
-                  <div className="grimoire-vitals-stack">
-                    {/* HP METER */}
-                    <div className="creator-vital-card creator-vital-card--hp grimoire-vital-forged">
-                      <div className="creator-vital-header">
-                        <span>Pontos de Vida (PV Máximo)</span>
-                        <div className="grimoire-vital-input-group">
+                        <div className="nordic-stepper-box">
                           <button
                             type="button"
-                            className="grimoire-stepper__btn"
+                            className="nordic-stepper-btn"
+                            aria-label="Diminuir Sabedoria"
+                            onClick={() =>
+                              setSabedoriaLocal((val) => Math.max(1, val - 1))
+                            }
+                          >
+                            −
+                          </button>
+                          <input
+                            id="attr-sabedoria"
+                            aria-label="Sabedoria"
+                            type="number"
+                            min={1}
+                            max={20}
+                            value={sabedoriaLocal}
+                            onChange={(event) =>
+                              setSabedoriaLocal(
+                                Math.max(1, Math.min(20, Number(event.target.value) || 10)),
+                              )
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="nordic-stepper-btn"
+                            aria-label="Aumentar Sabedoria"
+                            onClick={() =>
+                              setSabedoriaLocal((val) => Math.min(20, val + 1))
+                            }
+                          >
+                            +
+                          </button>
+                        </div>
+
+                        <small className="nordic-attr-meta">
+                          Total: <strong>{sabedoriaLocal}</strong> · Percepção e Espírito
+                        </small>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* COLUNA DIREITA: Vitalidade e Mana */}
+                <div className="nordic-card">
+                  <div className="nordic-card-header">
+                    <span className="nordic-card-tag">Reservas de Batalha</span>
+                    <h3>4. Vitalidade e Mana</h3>
+                    <p className="nordic-card-hint">
+                      Valores padrão de 200 PV / 200 PM ajustados pela classe. Você pode personalizá-los livremente.
+                    </p>
+                  </div>
+
+                  <div className="nordic-vitals-stack">
+                    {/* CARD PV */}
+                    <div className="creator-vital-card creator-vital-card--hp nordic-vital-card">
+                      <div className="creator-vital-header">
+                        <span className="nordic-vital-title">Pontos de Vida (PV Máximo)</span>
+                        <div className="nordic-stepper-box">
+                          <button
+                            type="button"
+                            className="nordic-stepper-btn"
                             aria-label="Reduzir PV em 10"
                             onClick={() =>
                               setCustomHpMax(Math.max(1, currentHpValue - 10))
@@ -1240,7 +1080,7 @@ export function GrimoireModal({
                           />
                           <button
                             type="button"
-                            className="grimoire-stepper__btn"
+                            className="nordic-stepper-btn"
                             aria-label="Aumentar PV em 10"
                             onClick={() =>
                               setCustomHpMax(Math.min(9999, currentHpValue + 10))
@@ -1251,13 +1091,12 @@ export function GrimoireModal({
                         </div>
                       </div>
 
-                      {/* Aged Wood & Bronze Progress Bar (Crimson Red) */}
-                      <div className="grimoire-meter-frame" aria-hidden="true">
+                      <div className="nordic-meter-track" aria-hidden="true">
                         <div
-                          className="grimoire-meter-fill grimoire-meter-fill--hp"
+                          className="nordic-meter-bar nordic-meter-bar--hp"
                           style={{ width: `${hpBarPercent}%` }}
                         />
-                        <span className="grimoire-meter-text">
+                        <span className="nordic-meter-label">
                           {currentHpValue} / {currentHpValue} PV
                         </span>
                       </div>
@@ -1265,24 +1104,19 @@ export function GrimoireModal({
                       <p className="creator-vital-breakdown">
                         Base: 200 PV{" "}
                         {classHpBonus !== 0
-                          ? `· Ajuste da Classe: ${
-                              classHpBonus > 0 ? `+${classHpBonus}` : classHpBonus
-                            }`
-                          : "· Sem ajuste adicional de classe"}
+                          ? `· Ajuste da Classe: ${classHpBonus > 0 ? `+${classHpBonus}` : classHpBonus}`
+                          : "· Sem bônus de classe"}
                       </p>
-                      <small className="creator-vital-cap">
-                        Moldura em carvalho e bronze · Editável na ficha
-                      </small>
                     </div>
 
-                    {/* MP METER */}
-                    <div className="creator-vital-card creator-vital-card--mp grimoire-vital-forged">
+                    {/* CARD PM */}
+                    <div className="creator-vital-card creator-vital-card--mp nordic-vital-card">
                       <div className="creator-vital-header">
-                        <span>Pontos de Mana (PM Máximo)</span>
-                        <div className="grimoire-vital-input-group">
+                        <span className="nordic-vital-title">Pontos de Mana (PM Máximo)</span>
+                        <div className="nordic-stepper-box">
                           <button
                             type="button"
-                            className="grimoire-stepper__btn"
+                            className="nordic-stepper-btn"
                             aria-label="Reduzir PM em 10"
                             onClick={() =>
                               setCustomMpMax(Math.max(0, currentMpValue - 10))
@@ -1307,7 +1141,7 @@ export function GrimoireModal({
                           />
                           <button
                             type="button"
-                            className="grimoire-stepper__btn"
+                            className="nordic-stepper-btn"
                             aria-label="Aumentar PM em 10"
                             onClick={() =>
                               setCustomMpMax(Math.min(9999, currentMpValue + 10))
@@ -1318,13 +1152,12 @@ export function GrimoireModal({
                         </div>
                       </div>
 
-                      {/* Aged Wood & Bronze Progress Bar (Arcane Sapphire Blue) */}
-                      <div className="grimoire-meter-frame" aria-hidden="true">
+                      <div className="nordic-meter-track" aria-hidden="true">
                         <div
-                          className="grimoire-meter-fill grimoire-meter-fill--mp"
+                          className="nordic-meter-bar nordic-meter-bar--mp"
                           style={{ width: `${mpBarPercent}%` }}
                         />
-                        <span className="grimoire-meter-text">
+                        <span className="nordic-meter-label">
                           {currentMpValue} / {currentMpValue} PM
                         </span>
                       </div>
@@ -1332,69 +1165,59 @@ export function GrimoireModal({
                       <p className="creator-vital-breakdown">
                         Base: 200 PM{" "}
                         {classMpBonus !== 0
-                          ? `· Ajuste da Classe: ${
-                              classMpBonus > 0 ? `+${classMpBonus}` : classMpBonus
-                            }`
-                          : "· Sem ajuste adicional de classe"}
+                          ? `· Ajuste da Classe: ${classMpBonus > 0 ? `+${classMpBonus}` : classMpBonus}`
+                          : "· Sem bônus de classe"}
                       </p>
-                      <small className="creator-vital-cap">
-                        Moldura em carvalho e bronze · Editável na ficha
-                      </small>
                     </div>
                   </div>
 
                   {currentSection !== "all" && (
-                    <div className="grimoire-leaf__footer">
+                    <div className="nordic-panel-footer">
                       <button
                         type="button"
-                        className="btn-ghost grimoire-prev-page-btn scroll-stone-btn"
+                        className="btn-ghost nordic-sec-btn"
                         onClick={() => void goToSection(1)}
                       >
-                        ⬅ Seção Anterior
+                        ⬅ Etapa Anterior
                       </button>
                       <button
                         type="button"
-                        className="btn-primary grimoire-next-page-btn"
+                        className="btn-primary nordic-action-btn"
+                        aria-label="Desenrolar Seção III: Perícias & Selo"
                         onClick={() => void goToSection(3)}
                       >
-                        Desenrolar Seção III: Perícias & Selo ➔
+                        Avançar: Perícias & Selo ➔
                       </button>
                     </div>
                   )}
-                </section>
+                </div>
               </div>
+            </section>
 
-              {/* ============================================================
-                  SECTION 3: PERÍCIAS & FINALIZAÇÃO
-                 ============================================================ */}
-              <div
-                className={`grimoire-spread${
-                  isSectionVisible(3)
-                    ? " grimoire-spread--active"
-                    : " grimoire-spread--hidden"
-                }`}
-                data-page="3"
-              >
-                {/* LEFT COLUMN: Skill Checkboxes with Custom Runes */}
-                <section className="grimoire-leaf grimoire-leaf--left">
-                  <div className="grimoire-leaf__header">
-                    <span className="grimoire-leaf__folio">Seção III · Parte A</span>
+            {/* ETAPA 3: PERÍCIAS, HABILIDADES & REVISÃO */}
+            <section
+              className={`nordic-step-panel grimoire-spread${
+                isSectionVisible(3) ? " is-visible grimoire-spread--active" : " is-hidden grimoire-spread--hidden"
+              }`}
+              data-page="3"
+            >
+              <div className="nordic-columns-grid">
+                {/* COLUNA ESQUERDA: Perícias */}
+                <div className="nordic-card">
+                  <div className="nordic-card-header">
+                    <span className="nordic-card-tag">Treinamento & Proficiências</span>
                     <h3>5. Perícias</h3>
+                    <p className="creator-skill-hint">
+                      Marque as perícias treinadas (+{bonusProficiencia(nivelNum)} de bônus no nível {nivelNum}):
+                    </p>
                   </div>
 
-                  <p className="creator-skill-hint">
-                    Marque as runas de proficiência treinadas (+{bonusProficiencia(nivelNum)}{" "}
-                    de bônus no nível {nivelNum}):
-                  </p>
-
-                  <div className="creator-skill-grid grimoire-rune-skill-grid">
+                  <div className="creator-skill-grid nordic-skills-grid">
                     {skillsDraft.map((skill) => (
                       <label
-                        className={
-                          skill.treinada
-                            ? "creator-skill-option creator-skill-option--on grimoire-rune-skill"
-                            : "creator-skill-option grimoire-rune-skill"
-                        }
+                        className={`creator-skill-option nordic-skill-card${
+                          skill.treinada ? " creator-skill-option--on is-trained" : ""
+                        }`}
                         key={skill.id}
                         title={skill.descricao || undefined}
                       >
@@ -1403,8 +1226,8 @@ export function GrimoireModal({
                           checked={skill.treinada}
                           onChange={() => onToggleSkill(skill.id)}
                         />
-                        <span className="grimoire-rune-checkbox" aria-hidden="true">
-                          {skill.treinada ? "✦" : "◇"}
+                        <span className="nordic-checkbox-box" aria-hidden="true">
+                          {skill.treinada ? "✓" : ""}
                         </span>
 
                         <span className="creator-skill-text">
@@ -1414,13 +1237,16 @@ export function GrimoireModal({
                       </label>
                     ))}
                   </div>
-                </section>
+                </div>
 
-                {/* RIGHT COLUMN: Class Abilities, Oath Summary & Stone/Wax Seal Submit */}
-                <section className="grimoire-leaf grimoire-leaf--right">
-                  <div className="grimoire-leaf__header">
-                    <span className="grimoire-leaf__folio">Seção III · Parte B</span>
-                    <h3>6. Habilidades & Selo Real</h3>
+                {/* COLUNA DIREITA: Habilidades de Classe, Resumo do Juramento e Selo */}
+                <div className="nordic-card">
+                  <div className="nordic-card-header">
+                    <span className="nordic-card-tag">Vocação & Consagração</span>
+                    <h3>6. Habilidades & Selo de Criação</h3>
+                    <p className="nordic-card-hint">
+                      Habilidades desbloqueadas pela classe e conferência dos dados finais.
+                    </p>
                   </div>
 
                   {classRevalidationNotice && (
@@ -1429,7 +1255,7 @@ export function GrimoireModal({
                     </p>
                   )}
 
-                  <div className="grimoire-abilities-block">
+                  <div className="nordic-abilities-area">
                     {infoClasse?.habilidadesIniciais &&
                     infoClasse.habilidadesIniciais.length > 0 ? (
                       <>
@@ -1442,19 +1268,17 @@ export function GrimoireModal({
                             return (
                               <label
                                 key={hab.nome}
-                                className={
-                                  isSelected
-                                    ? "creator-skill-option creator-skill-option--on grimoire-rune-skill"
-                                    : "creator-skill-option grimoire-rune-skill"
-                                }
+                                className={`creator-skill-option nordic-ability-card${
+                                  isSelected ? " creator-skill-option--on is-selected" : ""
+                                }`}
                               >
                                 <input
                                   type="checkbox"
                                   checked={isSelected}
                                   onChange={() => onToggleAbility(hab.nome)}
                                 />
-                                <span className="grimoire-rune-checkbox" aria-hidden="true">
-                                  {isSelected ? "✦" : "◇"}
+                                <span className="nordic-checkbox-box" aria-hidden="true">
+                                  {isSelected ? "✓" : ""}
                                 </span>
                                 <span className="creator-skill-text">
                                   <span className="creator-skill-name">{hab.nome}</span>
@@ -1475,7 +1299,7 @@ export function GrimoireModal({
 
                     {infoClasse?.desbloqueiosFuturos &&
                       infoClasse.desbloqueiosFuturos.length > 0 && (
-                        <div className="creator-future-abilities">
+                        <div className="creator-future-abilities nordic-future-block">
                           <h5>Desbloqueios futuros da classe</h5>
                           <ul>
                             {infoClasse.desbloqueiosFuturos.map((hab) => (
@@ -1489,113 +1313,79 @@ export function GrimoireModal({
                       )}
                   </div>
 
-                  {/* Review Summary */}
-                  <div className="creator-panel creator-review-panel grimoire-review-scroll">
+                  {/* Revisão do Juramento */}
+                  <div className="creator-panel creator-review-panel nordic-review-box">
                     <h4>Resumo do Juramento</h4>
-                    <div className="creator-review-grid">
+                    <div className="creator-review-grid nordic-review-grid">
                       <div>
                         <strong>Campanha:</strong>{" "}
-                        {campaigns.find((c) => c.id === selectedCampaignId)?.nome || (
+                        {selectedCampaignObj?.nome || (
                           <span style={{ color: "#e58282" }}>Nenhuma selecionada</span>
                         )}
                       </div>
                       <div>
-                        <strong>Personagem:</strong> {draft.nome || "Novo personagem"} (Nível{" "}
-                        {nivelNum})
+                        <strong>Personagem:</strong> {draft.nome || "Novo personagem"} (Nível {nivelNum})
                       </div>
                       <div>
-                        <strong>Raça e Classe:</strong> {draft.raca || "Humano"} ·{" "}
-                        {draft.classe || "Aventureiro"}
+                        <strong>Raça e Classe:</strong> {draft.raca || "Humano"} · {draft.classe || "Aventureiro"}
                       </div>
                       <div>
-                        <strong>Recursos Iniciais:</strong> {currentHpValue} PV ·{" "}
-                        {currentMpValue} PM ·{" "}
-                        {campaigns.find((c) => c.id === selectedCampaignId)?.ouro_inicial ?? 0}{" "}
-                        PO
+                        <strong>Recursos Iniciais:</strong> {currentHpValue} PV · {currentMpValue} PM · {selectedCampaignObj?.ouro_inicial ?? 0} PO
                       </div>
                       <div>
-                        <strong>
-                          Perícias Treinadas ({skillsDraft.filter((s) => s.treinada).length}):
-                        </strong>{" "}
+                        <strong>Perícias Treinadas ({skillsDraft.filter((s) => s.treinada).length}):</strong>{" "}
                         {skillsDraft
                           .filter((s) => s.treinada)
                           .map((s) => s.nome)
                           .join(", ") || "Nenhuma"}
                       </div>
                       <div>
-                        <strong>
-                          Habilidades ({selectedAbilities.length}):
-                        </strong>{" "}
+                        <strong>Habilidades ({selectedAbilities.length}):</strong>{" "}
                         {selectedAbilities.join(", ") || "Nenhuma"}
                       </div>
                     </div>
                   </div>
 
-                  {/* Carved Stone Tablet & Royal Wax Seal Action Buttons */}
-                  <div className="grimoire-leaf__footer grimoire-leaf__footer--final">
-                    <div className="scroll-final-left-actions">
+                  {/* Ações Finais */}
+                  <div className="nordic-panel-footer nordic-panel-footer--final">
+                    <div className="nordic-footer-left">
                       {currentSection !== "all" && (
                         <button
                           type="button"
-                          className="btn-ghost grimoire-prev-page-btn scroll-stone-btn"
+                          className="btn-ghost nordic-sec-btn"
                           onClick={() => void goToSection(2)}
                           disabled={saving}
                         >
-                          ⬅ Seção Anterior
+                          ⬅ Etapa Anterior
                         </button>
                       )}
                       <button
                         type="button"
-                        className="btn-ghost scroll-stone-btn"
+                        className="btn-ghost nordic-sec-btn"
                         onClick={handleRequestClose}
                         disabled={saving}
                       >
-                        ✕ Fechar
+                        ✕ Cancelar
                       </button>
                     </div>
 
-                    <div className="grimoire-finalize-wrap">
-                      {sealBurst && (
-                        <div className="grimoire-spark-burst" aria-hidden="true">
-                          {SPARK_PARTICLES.map((sp) => (
-                            <span
-                              key={sp.id}
-                              style={
-                                {
-                                  "--tx": sp.tx,
-                                  "--ty": sp.ty,
-                                } as React.CSSProperties
-                              }
-                            />
-                          ))}
-                        </div>
-                      )}
-                      <button
-                        type="submit"
-                        className="btn-primary grimoire-finalize-btn scroll-wax-seal-submit"
-                        aria-label={submitButtonLabel}
-                        disabled={saving || !selectedCampaignId || !campaignRulesReady}
-                      >
-                        <span className="grimoire-finalize-btn__icon" aria-hidden="true">
-                          ⚜
-                        </span>
-                        <span>{submitButtonLabel}</span>
-                        {selectedCampaignId && campaignRulesReady && !saving && (
-                          <small className="grimoire-finalize-btn__sub" aria-hidden="true">
-                            Finalizar Personagem
-                          </small>
-                        )}
-                      </button>
-                    </div>
+                    <button
+                      type="submit"
+                      className="btn-primary nordic-submit-btn"
+                      aria-label={submitButtonLabel}
+                      disabled={saving || !selectedCampaignId || !campaignRulesReady}
+                    >
+                      <span className="nordic-submit-icon" aria-hidden="true">
+                        ᛉ
+                      </span>
+                      <span className="nordic-submit-text">{submitButtonLabel}</span>
+                    </button>
                   </div>
-                </section>
+                </div>
               </div>
-            </div>
-          </form>
-        </div>
-
-        {/* BOTTOM WOOD & BRONZE SCROLL ROLLER WITH CARVED GOLD FINIALS */}
-        <div className="scroll-roller scroll-roller--bottom" aria-hidden="true"><div className="scroll-roller__trim" /></div>
+            </section>
+          </div>
+        </form>
       </motion.div>
     </div>
   );

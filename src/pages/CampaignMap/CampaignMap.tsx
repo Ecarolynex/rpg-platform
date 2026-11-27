@@ -147,10 +147,82 @@ export default function CampaignMap() {
   const [mapas, setMapas] = useState<MapData[]>([]);
   const [mapaAtivoId, setMapaAtivoId] = useState<string>("");
   const [mapaSecundarioId, setMapaSecundarioId] = useState<string>("");
+  const [mapaTerciarioId, setMapaTerciarioId] = useState<string>("");
+  const [mapaQuartoId, setMapaQuartoId] = useState<string>("");
+  const [mapaQuintoId, setMapaQuintoId] = useState<string>("");
   const [splitView, setSplitView] = useState(false);
+  const [splitCount, setSplitCount] = useState<2 | 3 | 4 | 5>(2);
 
   // Cache de URLs assinadas dos mapas: mapaId -> url
   const [mapUrls, setMapUrls] = useState<Record<string, string>>({});
+
+  // Níveis de zoom da imagem de cada mapa: mapaId -> número (0.5 a 3.0, padrão 1)
+  const [zoomPorMapa, setZoomPorMapa] = useState<Record<string, number>>({});
+
+  // Bloco de anotações / comentários de cada mapa (salvo localmente e editável pelo mestre)
+  const [notasPorMapa, setNotasPorMapa] = useState<Record<string, string>>(() => {
+    try {
+      const salvo = localStorage.getItem("rpg_map_notes");
+      return salvo ? JSON.parse(salvo) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  // Controle de exibição do bloco de notas para cada mapa
+  const [mapasComNotasAbertas, setMapasComNotasAbertas] = useState<Record<string, boolean>>({});
+
+  // Edição em andamento de descrição/nota no painel
+  const [editandoNotaMapaId, setEditandoNotaMapaId] = useState<string | null>(null);
+  const [rascunhoNotaMapa, setRascunhoNotaMapa] = useState<string>("");
+  const [rascunhoDescricaoMapa, setRascunhoDescricaoMapa] = useState<string>("");
+
+  function salvarNotasMapa(mapaId: string, texto: string) {
+    setNotasPorMapa((prev) => {
+      const novo = { ...prev, [mapaId]: texto };
+      try {
+        localStorage.setItem("rpg_map_notes", JSON.stringify(novo));
+      } catch {
+        // ignora se localStorage não disponível
+      }
+      return novo;
+    });
+  }
+
+  function alterarZoomImagemMapa(mapaId: string, delta: number) {
+    setZoomPorMapa((prev) => {
+      const atual = prev[mapaId] ?? 1;
+      const novo = Math.max(0.5, Math.min(3.5, Number((atual + delta).toFixed(2))));
+      return { ...prev, [mapaId]: novo };
+    });
+  }
+
+  function redefinirZoomImagemMapa(mapaId: string) {
+    setZoomPorMapa((prev) => ({ ...prev, [mapaId]: 1 }));
+  }
+
+  // Escala global e por marcador dos marcadores: padrão 1 (34px), pode ser 0.75x, 1x, 1.25x, 1.5x, 2x
+  const [escalaGlobal, setEscalaGlobal] = useState<number>(1);
+  const [escalasPorMarcador, setEscalasPorMarcador] = useState<Record<string, number>>(() => {
+    try {
+      const salvo = localStorage.getItem("rpg_map_marker_scales");
+      return salvo ? JSON.parse(salvo) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  function alterarTamanhoMarcador(markerId: string, fator: number) {
+    setEscalasPorMarcador((prev) => {
+      const novo = { ...prev, [markerId]: fator };
+      try {
+        localStorage.setItem("rpg_map_marker_scales", JSON.stringify(novo));
+      } catch {
+        // ignora se localStorage não disponível
+      }
+      return novo;
+    });
+  }
 
   // Marcadores de todos os mapas abertos ou conhecidos: mapaId -> Marker[]
   const [marcadoresPorMapa, setMarcadoresPorMapa] = useState<Record<string, Marker[]>>({});
@@ -198,6 +270,45 @@ export default function CampaignMap() {
     if (!splitView) return null;
     return mapas.find((m) => m.id === mapaSecundarioId && m.id !== mapaPrimario?.id) ?? null;
   }, [mapas, splitView, mapaSecundarioId, mapaPrimario]);
+
+  const mapaTerciario = useMemo(() => {
+    if (!splitView || splitCount < 3) return null;
+    return (
+      mapas.find(
+        (m) =>
+          m.id === mapaTerciarioId &&
+          m.id !== mapaPrimario?.id &&
+          m.id !== mapaSecundario?.id,
+      ) ?? null
+    );
+  }, [mapas, splitView, splitCount, mapaTerciarioId, mapaPrimario, mapaSecundario]);
+
+  const mapaQuarto = useMemo(() => {
+    if (!splitView || splitCount < 4) return null;
+    return (
+      mapas.find(
+        (m) =>
+          m.id === mapaQuartoId &&
+          m.id !== mapaPrimario?.id &&
+          m.id !== mapaSecundario?.id &&
+          m.id !== mapaTerciario?.id,
+      ) ?? null
+    );
+  }, [mapas, splitView, splitCount, mapaQuartoId, mapaPrimario, mapaSecundario, mapaTerciario]);
+
+  const mapaQuinto = useMemo(() => {
+    if (!splitView || splitCount < 5) return null;
+    return (
+      mapas.find(
+        (m) =>
+          m.id === mapaQuintoId &&
+          m.id !== mapaPrimario?.id &&
+          m.id !== mapaSecundario?.id &&
+          m.id !== mapaTerciario?.id &&
+          m.id !== mapaQuarto?.id,
+      ) ?? null
+    );
+  }, [mapas, splitView, splitCount, mapaQuintoId, mapaPrimario, mapaSecundario, mapaTerciario, mapaQuarto]);
 
   // Acesso rápido à criatura de cada peça
   const criaturaPorId = useMemo(() => {
@@ -581,9 +692,61 @@ export default function CampaignMap() {
       if (mapaSecundarioId === mapaId) {
         setMapaSecundarioId(restantes.find((m) => m.id !== restantes[0]?.id)?.id || "");
       }
+      if (mapaTerciarioId === mapaId) {
+        setMapaTerciarioId(
+          restantes.find(
+            (m) => m.id !== restantes[0]?.id && m.id !== mapaSecundarioId,
+          )?.id || "",
+        );
+      }
+      if (mapaQuartoId === mapaId) {
+        setMapaQuartoId(
+          restantes.find(
+            (m) =>
+              m.id !== restantes[0]?.id &&
+              m.id !== mapaSecundarioId &&
+              m.id !== mapaTerciarioId,
+          )?.id || "",
+        );
+      }
+      if (mapaQuintoId === mapaId) {
+        setMapaQuintoId(
+          restantes.find(
+            (m) =>
+              m.id !== restantes[0]?.id &&
+              m.id !== mapaSecundarioId &&
+              m.id !== mapaTerciarioId &&
+              m.id !== mapaQuartoId,
+          )?.id || "",
+        );
+      }
       avisar(`Mapa "${nomeMapa}" excluído.`);
     } catch (error) {
       setErro(erroMensagem(error, "Não foi possível excluir o mapa."));
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function handleSalvarDescricaoENotaMapa(mapaId: string) {
+    setSalvando(true);
+    try {
+      const descLimpa = rascunhoDescricaoMapa.trim() || null;
+      if (isMaster) {
+        const { error } = await supabase
+          .from("mapas")
+          .update({ descricao: descLimpa })
+          .eq("id", mapaId);
+        if (error) throw error;
+        setMapas((prev) =>
+          prev.map((m) => (m.id === mapaId ? { ...m, descricao: descLimpa } : m)),
+        );
+      }
+      salvarNotasMapa(mapaId, rascunhoNotaMapa.trim());
+      setEditandoNotaMapaId(null);
+      avisar("Descrição e anotações do mapa salvas com sucesso!");
+    } catch (error) {
+      setErro(erroMensagem(error, "Erro ao salvar descrição/anotações do mapa."));
     } finally {
       setSalvando(false);
     }
@@ -854,67 +1017,301 @@ export default function CampaignMap() {
   }
 
   /* ---------- Renderizador de um Painel de Mapa Individual ---------- */
-  function renderizarPainelMapa(m: MapData, ehSecundario = false) {
+  function renderizarPainelMapa(
+    m: MapData,
+    tipoSlot: "primario" | "secundario" | "terciario" | "quarto" | "quinto" = "primario",
+  ) {
     const url = mapUrls[m.id];
     const todosMarcadores = marcadoresPorMapa[m.id] || [];
     const marcadoresVisiveis = todosMarcadores.filter((mk) => isMaster || mk.visivel);
+    const ehExtra = tipoSlot !== "primario";
+    const zoomMapa = zoomPorMapa[m.id] ?? 1;
+    const notasMapa = notasPorMapa[m.id] ?? "";
+    const notasAbertas = mapasComNotasAbertas[m.id] ?? false;
+    const emEdicao = editandoNotaMapaId === m.id;
 
     return (
       <section
         key={m.id}
-        className={`map-card map-viewer-card ${ehSecundario ? "secondary-map-view" : ""}`}
+        className={`map-card map-viewer-card ${ehExtra ? "secondary-map-view" : ""}`}
       >
-        <div className="map-toolbar">
-          <div className="map-title-zone">
-            {ehSecundario ? (
-              <div className="map-secondary-select">
-                <label htmlFor="select-mapa-secundario">Segundo mapa:</label>
-                <select
-                  id="select-mapa-secundario"
-                  value={m.id}
-                  onChange={(e) => setMapaSecundarioId(e.target.value)}
+        <div className="map-card-header-bar">
+          <div className="map-header-top-row">
+            <div className="map-title-zone">
+              {tipoSlot === "secundario" ? (
+                <div className="map-secondary-select">
+                  <label htmlFor="select-mapa-secundario">Segundo mapa:</label>
+                  <select
+                    id="select-mapa-secundario"
+                    value={m.id}
+                    onChange={(e) => setMapaSecundarioId(e.target.value)}
+                  >
+                    {mapas
+                      .filter(
+                        (outro) =>
+                          outro.id !== mapaPrimario?.id &&
+                          outro.id !== mapaTerciarioId &&
+                          outro.id !== mapaQuartoId &&
+                          outro.id !== mapaQuintoId,
+                      )
+                      .map((outro) => (
+                        <option key={outro.id} value={outro.id}>
+                          {outro.nome}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              ) : tipoSlot === "terciario" ? (
+                <div className="map-secondary-select">
+                  <label htmlFor="select-mapa-terciario">Terceiro mapa:</label>
+                  <select
+                    id="select-mapa-terciario"
+                    value={m.id}
+                    onChange={(e) => setMapaTerciarioId(e.target.value)}
+                  >
+                    {mapas
+                      .filter(
+                        (outro) =>
+                          outro.id !== mapaPrimario?.id &&
+                          outro.id !== mapaSecundarioId &&
+                          outro.id !== mapaQuartoId &&
+                          outro.id !== mapaQuintoId,
+                      )
+                      .map((outro) => (
+                        <option key={outro.id} value={outro.id}>
+                          {outro.nome}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              ) : tipoSlot === "quarto" ? (
+                <div className="map-secondary-select">
+                  <label htmlFor="select-mapa-quarto">Quarto mapa:</label>
+                  <select
+                    id="select-mapa-quarto"
+                    value={m.id}
+                    onChange={(e) => setMapaQuartoId(e.target.value)}
+                  >
+                    {mapas
+                      .filter(
+                        (outro) =>
+                          outro.id !== mapaPrimario?.id &&
+                          outro.id !== mapaSecundarioId &&
+                          outro.id !== mapaTerciarioId &&
+                          outro.id !== mapaQuintoId,
+                      )
+                      .map((outro) => (
+                        <option key={outro.id} value={outro.id}>
+                          {outro.nome}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              ) : tipoSlot === "quinto" ? (
+                <div className="map-secondary-select">
+                  <label htmlFor="select-mapa-quinto">Quinto mapa:</label>
+                  <select
+                    id="select-mapa-quinto"
+                    value={m.id}
+                    onChange={(e) => setMapaQuintoId(e.target.value)}
+                  >
+                    {mapas
+                      .filter(
+                        (outro) =>
+                          outro.id !== mapaPrimario?.id &&
+                          outro.id !== mapaSecundarioId &&
+                          outro.id !== mapaTerciarioId &&
+                          outro.id !== mapaQuartoId,
+                      )
+                      .map((outro) => (
+                        <option key={outro.id} value={outro.id}>
+                          {outro.nome}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              ) : (
+                <strong>{m.nome}</strong>
+              )}
+              <span>
+                {isMaster ? "Visão do Mestre" : "Visão do Aventureiro"}
+                {!m.ativo && isMaster && " · (Oculto dos jogadores)"}
+              </span>
+            </div>
+
+            <div className="map-toolbar-actions">
+              {isMaster && (
+                <button
+                  type="button"
+                  className="map-button danger map-delete-btn"
+                  title={`Excluir o mapa "${m.nome}"`}
+                  onClick={() => void handleExcluirMapa(m.id, m.nome)}
                 >
-                  {mapas
-                    .filter((outro) => outro.id !== mapaPrimario?.id)
-                    .map((outro) => (
-                      <option key={outro.id} value={outro.id}>
-                        {outro.nome}
-                      </option>
-                    ))}
-                </select>
-              </div>
-            ) : (
-              <strong>{m.nome}</strong>
-            )}
-            <span>
-              {isMaster ? "Visão do Mestre" : "Visão do Aventureiro"}
-              {!m.ativo && isMaster && " · (Oculto dos jogadores)"}
-            </span>
+                  🗑️ Excluir mapa
+                </button>
+              )}
+              {armado && !ehExtra && (
+                <button
+                  type="button"
+                  className="map-button active"
+                  onClick={() => setArmado(null)}
+                >
+                  Cancelar posicionamento
+                </button>
+              )}
+              {!isMaster && meuPersonagem && !armado && (
+                <button
+                  type="button"
+                  className="map-button"
+                  onClick={() =>
+                    setArmado({ kind: "personagem", personagem: meuPersonagem })
+                  }
+                >
+                  Posicionar meu personagem
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="map-toolbar-actions">
-            {armado && !ehSecundario && (
+          {/* Barra de Ajuste de Imagem e Bloco de Notas */}
+          <div className="map-header-tools-row">
+            <div className="map-img-zoom-control">
+              <span className="map-img-zoom-label">Ajuste da Imagem:</span>
               <button
                 type="button"
-                className="map-button active"
-                onClick={() => setArmado(null)}
+                className="map-zoom-btn"
+                title="Diminuir imagem do mapa"
+                onClick={() => alterarZoomImagemMapa(m.id, -0.15)}
               >
-                Cancelar posicionamento
+                −
               </button>
-            )}
-            {!isMaster && meuPersonagem && !armado && (
+              <span className="map-zoom-value">{Math.round(zoomMapa * 100)}%</span>
               <button
                 type="button"
-                className="map-button"
+                className="map-zoom-btn"
+                title="Aumentar imagem do mapa"
+                onClick={() => alterarZoomImagemMapa(m.id, 0.15)}
+              >
+                +
+              </button>
+              {zoomMapa !== 1 && (
+                <button
+                  type="button"
+                  className="map-zoom-reset-btn"
+                  title="Restaurar tamanho original da imagem"
+                  onClick={() => redefinirZoomImagemMapa(m.id)}
+                >
+                  ↺
+                </button>
+              )}
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <button
+                type="button"
+                className={`map-btn-tool ${notasAbertas ? "active" : ""}`}
                 onClick={() =>
-                  setArmado({ kind: "personagem", personagem: meuPersonagem })
+                  setMapasComNotasAbertas((prev) => ({ ...prev, [m.id]: !notasAbertas }))
                 }
+                title="Abrir anotações e descrição deste mapa"
               >
-                Posicionar meu personagem
+                📝 Descrição & Anotações
+                {(m.descricao || notasMapa) && <span className="map-badge-count">✓</span>}
               </button>
-            )}
+            </div>
           </div>
         </div>
+
+        {/* Bloco de Notas e Descrição do Mapa */}
+        {notasAbertas && (
+          <div className="map-notes-panel">
+            <div className="map-notes-header">
+              <span>Anotações & Detalhes de "{m.nome}"</span>
+              {!emEdicao && isMaster && (
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => {
+                    setEditandoNotaMapaId(m.id);
+                    setRascunhoDescricaoMapa(m.descricao || "");
+                    setRascunhoNotaMapa(notasMapa);
+                  }}
+                >
+                  ✏️ Editar
+                </button>
+              )}
+            </div>
+
+            {emEdicao ? (
+              <div className="map-notes-content">
+                {isMaster && (
+                  <>
+                    <label className="map-notes-section-title">
+                      Descrição Pública (visível na campanha):
+                    </label>
+                    <textarea
+                      rows={2}
+                      className="map-notes-textarea"
+                      placeholder="Ex.: Região florestal densa com ruínas antigas e clima úmido..."
+                      value={rascunhoDescricaoMapa}
+                      onChange={(e) => setRascunhoDescricaoMapa(e.target.value)}
+                    />
+                  </>
+                )}
+                <label className="map-notes-section-title">
+                  Bloco de Notas / Comentários da Sessão:
+                </label>
+                <textarea
+                  rows={4}
+                  className="map-notes-textarea"
+                  placeholder="Anotações táticas, encontros planejados, segredos, armadilhas ou comentários..."
+                  value={rascunhoNotaMapa}
+                  onChange={(e) => setRascunhoNotaMapa(e.target.value)}
+                />
+                <div className="map-notes-actions">
+                  <button
+                    type="button"
+                    className="map-button secondary"
+                    onClick={() => setEditandoNotaMapaId(null)}
+                    disabled={salvando}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="map-button"
+                    onClick={() => void handleSalvarDescricaoENotaMapa(m.id)}
+                    disabled={salvando}
+                  >
+                    {salvando ? "Salvando..." : "Salvar Anotações"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="map-notes-content">
+                {m.descricao ? (
+                  <div>
+                    <div className="map-notes-section-title">Descrição:</div>
+                    <div className="map-notes-display">{m.descricao}</div>
+                  </div>
+                ) : (
+                  <div className="map-notes-empty">Sem descrição definida.</div>
+                )}
+
+                {notasMapa ? (
+                  <div>
+                    <div className="map-notes-section-title">Bloco de Notas:</div>
+                    <div className="map-notes-display">{notasMapa}</div>
+                  </div>
+                ) : (
+                  <div className="map-notes-empty">
+                    Nenhum comentário ou anotação registrado para este mapa.
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {armado && (
           <p className="map-hint">
@@ -926,18 +1323,24 @@ export default function CampaignMap() {
           </p>
         )}
 
-        <div
-          ref={(el) => {
-            mapRefs.current[m.id] = el;
-          }}
-          className={armado ? "campaign-map active-placement" : "campaign-map"}
-          onClick={(e) => handleCliqueMapa(m.id, e)}
-        >
-          {url ? (
-            <img src={url} alt={`Mapa ${m.nome}`} draggable={false} />
-          ) : (
-            <div className="map-loading-placeholder">Carregando imagem do mapa...</div>
-          )}
+        <div className="campaign-map-wrapper">
+          <div
+            ref={(el) => {
+              mapRefs.current[m.id] = el;
+            }}
+            className={armado ? "campaign-map active-placement" : "campaign-map"}
+            style={{
+              width: zoomMapa !== 1 ? `${zoomMapa * 100}%` : "100%",
+              transformOrigin: "top left",
+              transition: "width 0.15s ease-out",
+            }}
+            onClick={(e) => handleCliqueMapa(m.id, e)}
+          >
+            {url ? (
+              <img src={url} alt={`Mapa ${m.nome}`} draggable={false} />
+            ) : (
+              <div className="map-loading-placeholder">Carregando imagem do mapa...</div>
+            )}
 
           {marcadoresVisiveis.map((marker) => {
             const chave = `${m.id}:${marker.id}`;
@@ -957,13 +1360,23 @@ export default function CampaignMap() {
               .filter(Boolean)
               .join(" ");
 
+            const fatorMarcador = escalasPorMarcador[marker.id] ?? 1;
+            const escalaFinal = escalaGlobal * fatorMarcador;
+
             return (
               <div
                 key={marker.id}
                 className={classes}
-                style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
+                style={{
+                  left: `${pos.x}%`,
+                  top: `${pos.y}%`,
+                  transform: `translate(-50%, -50%) scale(${escalaFinal})`,
+                }}
                 title={marker.nome}
-                onClick={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelecionado({ mapaId: m.id, marker });
+                }}
                 onPointerDown={(e) => iniciarArraste(m.id, e, marker)}
                 onPointerMove={(e) => moverArraste(m.id, e, marker)}
                 onPointerUp={(e) => void soltarArraste(m.id, e, marker)}
@@ -991,6 +1404,7 @@ export default function CampaignMap() {
               </div>
             );
           })}
+          </div>
         </div>
 
         {/* Detalhes do marcador selecionado neste mapa */}
@@ -1020,6 +1434,35 @@ export default function CampaignMap() {
                 )}
               </div>
             </div>
+            {/* Controles de tamanho e ações da peça */}
+            <div className="map-selected-scale-control">
+              <span className="map-scale-label">Tamanho:</span>
+              {(
+                [
+                  { label: "P", fator: 0.75, title: "Pequeno (0.75x)" },
+                  { label: "M", fator: 1, title: "Médio / Normal (1x)" },
+                  { label: "G", fator: 1.4, title: "Grande (1.4x)" },
+                  { label: "GG", fator: 1.9, title: "Enorme / Colossal (1.9x)" },
+                ] as const
+              ).map((tam) => {
+                const atual = escalasPorMarcador[selecionado.marker.id] ?? 1;
+                const ativo = Math.abs(atual - tam.fator) < 0.05;
+                return (
+                  <button
+                    key={tam.label}
+                    type="button"
+                    className={`map-scale-btn ${ativo ? "active" : ""}`}
+                    title={tam.title}
+                    onClick={() =>
+                      alterarTamanhoMarcador(selecionado.marker.id, tam.fator)
+                    }
+                  >
+                    {tam.label}
+                  </button>
+                );
+              })}
+            </div>
+
             {isMaster && (
               <div className="map-selected-actions">
                 <button
@@ -1149,6 +1592,37 @@ export default function CampaignMap() {
                   hidden
                 />
               </label>
+              {/* Seletor de Escala Global dos Marcadores */}
+              <div className="map-global-zoom-control">
+                <span className="map-zoom-label">Peças:</span>
+                <button
+                  type="button"
+                  className="map-zoom-btn"
+                  title="Diminuir tamanho dos marcadores"
+                  onClick={() => setEscalaGlobal((prev) => Math.max(0.6, Number((prev - 0.15).toFixed(2))))}
+                >
+                  −
+                </button>
+                <span className="map-zoom-value">{Math.round(escalaGlobal * 100)}%</span>
+                <button
+                  type="button"
+                  className="map-zoom-btn"
+                  title="Aumentar tamanho dos marcadores"
+                  onClick={() => setEscalaGlobal((prev) => Math.min(2.5, Number((prev + 0.15).toFixed(2))))}
+                >
+                  +
+                </button>
+                {escalaGlobal !== 1 && (
+                  <button
+                    type="button"
+                    className="map-zoom-reset-btn"
+                    title="Redefinir tamanho padrão"
+                    onClick={() => setEscalaGlobal(1)}
+                  >
+                    ↺
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </section>
@@ -1168,17 +1642,34 @@ export default function CampaignMap() {
           <div className="map-tabs-header-bar">
             <div className="map-navigation-tabs" role="tablist" aria-label="Abas de mapas">
               {mapas.map((m) => (
-                <button
+                <div
                   key={m.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={mapaAtivoId === m.id}
-                  className={`map-nav-tab ${mapaAtivoId === m.id ? "active" : ""}`}
-                  onClick={() => setMapaAtivoId(m.id)}
+                  className={`map-nav-tab-wrapper ${mapaAtivoId === m.id ? "active" : ""}`}
                 >
-                  🗺️ {m.nome}
-                  {!m.ativo && isMaster && <span className="tab-badge-hidden">oculto</span>}
-                </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mapaAtivoId === m.id}
+                    className={`map-nav-tab ${mapaAtivoId === m.id ? "active" : ""}`}
+                    onClick={() => setMapaAtivoId(m.id)}
+                  >
+                    🗺️ {m.nome}
+                    {!m.ativo && isMaster && <span className="tab-badge-hidden">oculto</span>}
+                  </button>
+                  {isMaster && (
+                    <button
+                      type="button"
+                      className="map-tab-quick-delete"
+                      title={`Excluir mapa "${m.nome}"`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleExcluirMapa(m.id, m.nome);
+                      }}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
               ))}
 
               {isMaster && (
@@ -1206,20 +1697,172 @@ export default function CampaignMap() {
               {mapas.length > 1 && (
                 <button
                   type="button"
-                  className={`map-button secondary ${splitView ? "active" : ""}`}
+                  className={`map-button secondary ${splitView && splitCount === 2 ? "active" : ""}`}
                   onClick={() => {
-                    const novoModo = !splitView;
-                    setSplitView(novoModo);
-                    if (novoModo && (!mapaSecundarioId || mapaSecundarioId === mapaAtivoId)) {
-                      const outro = mapas.find((m) => m.id !== mapaAtivoId);
-                      if (outro) setMapaSecundarioId(outro.id);
+                    if (splitView && splitCount === 2) {
+                      setSplitView(false);
+                    } else {
+                      setSplitView(true);
+                      setSplitCount(2);
+                      if (!mapaSecundarioId || mapaSecundarioId === mapaAtivoId) {
+                        const outro = mapas.find((m) => m.id !== mapaAtivoId);
+                        if (outro) setMapaSecundarioId(outro.id);
+                      }
                     }
                   }}
                   title="Visualizar dois mapas lado a lado"
                 >
-                  👁️ {splitView ? "Visualização Única" : "Visualizar 2 Mapas Lado a Lado"}
+                  👁️ {splitView && splitCount === 2 ? "Visualização Única" : "Visualizar 2 Mapas Lado a Lado"}
                 </button>
               )}
+
+              {mapas.length > 2 && (
+                <button
+                  type="button"
+                  className={`map-button secondary ${splitView && splitCount === 3 ? "active" : ""}`}
+                  onClick={() => {
+                    if (splitView && splitCount === 3) {
+                      setSplitView(false);
+                    } else {
+                      setSplitView(true);
+                      setSplitCount(3);
+                      if (!mapaSecundarioId || mapaSecundarioId === mapaAtivoId) {
+                        const outro = mapas.find((m) => m.id !== mapaAtivoId);
+                        if (outro) setMapaSecundarioId(outro.id);
+                      }
+                      if (!mapaTerciarioId || mapaTerciarioId === mapaAtivoId || mapaTerciarioId === mapaSecundarioId) {
+                        const terceiro = mapas.find((m) => m.id !== mapaAtivoId && m.id !== mapaSecundarioId);
+                        if (terceiro) setMapaTerciarioId(terceiro.id);
+                      }
+                    }
+                  }}
+                  title="Visualizar três mapas simultaneamente"
+                >
+                  👁️ {splitView && splitCount === 3 ? "Visualização Única" : "Visualizar 3 Mapas Simultâneos"}
+                </button>
+              )}
+
+              {mapas.length > 3 && (
+                <button
+                  type="button"
+                  className={`map-button secondary ${splitView && splitCount === 4 ? "active" : ""}`}
+                  onClick={() => {
+                    if (splitView && splitCount === 4) {
+                      setSplitView(false);
+                    } else {
+                      setSplitView(true);
+                      setSplitCount(4);
+                      const usados = new Set([mapaAtivoId]);
+                      if (!mapaSecundarioId || usados.has(mapaSecundarioId)) {
+                        const outro = mapas.find((m) => !usados.has(m.id));
+                        if (outro) {
+                          setMapaSecundarioId(outro.id);
+                          usados.add(outro.id);
+                        }
+                      } else {
+                        usados.add(mapaSecundarioId);
+                      }
+                      if (!mapaTerciarioId || usados.has(mapaTerciarioId)) {
+                        const terceiro = mapas.find((m) => !usados.has(m.id));
+                        if (terceiro) {
+                          setMapaTerciarioId(terceiro.id);
+                          usados.add(terceiro.id);
+                        }
+                      } else {
+                        usados.add(mapaTerciarioId);
+                      }
+                      if (!mapaQuartoId || usados.has(mapaQuartoId)) {
+                        const quarto = mapas.find((m) => !usados.has(m.id));
+                        if (quarto) setMapaQuartoId(quarto.id);
+                      }
+                    }
+                  }}
+                  title="Visualizar quatro mapas em grade"
+                >
+                  👁️ {splitView && splitCount === 4 ? "Visualização Única" : "Visualizar 4 Mapas"}
+                </button>
+              )}
+
+              {mapas.length > 4 && (
+                <button
+                  type="button"
+                  className={`map-button secondary ${splitView && splitCount === 5 ? "active" : ""}`}
+                  onClick={() => {
+                    if (splitView && splitCount === 5) {
+                      setSplitView(false);
+                    } else {
+                      setSplitView(true);
+                      setSplitCount(5);
+                      const usados = new Set([mapaAtivoId]);
+                      if (!mapaSecundarioId || usados.has(mapaSecundarioId)) {
+                        const m2 = mapas.find((m) => !usados.has(m.id));
+                        if (m2) {
+                          setMapaSecundarioId(m2.id);
+                          usados.add(m2.id);
+                        }
+                      } else {
+                        usados.add(mapaSecundarioId);
+                      }
+                      if (!mapaTerciarioId || usados.has(mapaTerciarioId)) {
+                        const m3 = mapas.find((m) => !usados.has(m.id));
+                        if (m3) {
+                          setMapaTerciarioId(m3.id);
+                          usados.add(m3.id);
+                        }
+                      } else {
+                        usados.add(mapaTerciarioId);
+                      }
+                      if (!mapaQuartoId || usados.has(mapaQuartoId)) {
+                        const m4 = mapas.find((m) => !usados.has(m.id));
+                        if (m4) {
+                          setMapaQuartoId(m4.id);
+                          usados.add(m4.id);
+                        }
+                      } else {
+                        usados.add(mapaQuartoId);
+                      }
+                      if (!mapaQuintoId || usados.has(mapaQuintoId)) {
+                        const m5 = mapas.find((m) => !usados.has(m.id));
+                        if (m5) setMapaQuintoId(m5.id);
+                      }
+                    }
+                  }}
+                  title="Visualizar 5 mapas simultaneamente em tela"
+                >
+                  👁️ {splitView && splitCount === 5 ? "Visualização Única" : "Visualizar 5 Mapas"}
+                </button>
+              )}
+              {/* Seletor de Escala Global dos Marcadores */}
+              <div className="map-global-zoom-control">
+                <span className="map-zoom-label">Peças:</span>
+                <button
+                  type="button"
+                  className="map-zoom-btn"
+                  title="Diminuir tamanho dos marcadores"
+                  onClick={() => setEscalaGlobal((prev) => Math.max(0.6, Number((prev - 0.15).toFixed(2))))}
+                >
+                  −
+                </button>
+                <span className="map-zoom-value">{Math.round(escalaGlobal * 100)}%</span>
+                <button
+                  type="button"
+                  className="map-zoom-btn"
+                  title="Aumentar tamanho dos marcadores"
+                  onClick={() => setEscalaGlobal((prev) => Math.min(2.5, Number((prev + 0.15).toFixed(2))))}
+                >
+                  +
+                </button>
+                {escalaGlobal !== 1 && (
+                  <button
+                    type="button"
+                    className="map-zoom-reset-btn"
+                    title="Redefinir tamanho padrão"
+                    onClick={() => setEscalaGlobal(1)}
+                  >
+                    ↺
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -1229,9 +1872,24 @@ export default function CampaignMap() {
             }`}
           >
             {/* Área de Visualização do(s) Mapa(s) */}
-            <div className={`map-viewport-container ${splitView && mapaSecundario ? "split-mode" : ""}`}>
-              {mapaPrimario && renderizarPainelMapa(mapaPrimario, false)}
-              {splitView && mapaSecundario && renderizarPainelMapa(mapaSecundario, true)}
+            <div
+              className={`map-viewport-container ${
+                splitView && mapaSecundario
+                  ? splitCount === 5 && mapaQuinto
+                    ? "split-mode-5"
+                    : splitCount === 4 && mapaQuarto
+                      ? "split-mode-4"
+                      : splitCount === 3 && mapaTerciario
+                        ? "split-mode-3"
+                        : "split-mode"
+                  : ""
+              }`}
+            >
+              {mapaPrimario && renderizarPainelMapa(mapaPrimario, "primario")}
+              {splitView && mapaSecundario && renderizarPainelMapa(mapaSecundario, "secundario")}
+              {splitView && splitCount >= 3 && mapaTerciario && renderizarPainelMapa(mapaTerciario, "terciario")}
+              {splitView && splitCount >= 4 && mapaQuarto && renderizarPainelMapa(mapaQuarto, "quarto")}
+              {splitView && splitCount >= 5 && mapaQuinto && renderizarPainelMapa(mapaQuinto, "quinto")}
             </div>
 
             {/* Painel Lateral do Mestre */}
