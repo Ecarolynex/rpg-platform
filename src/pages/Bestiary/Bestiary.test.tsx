@@ -97,6 +97,7 @@ describe("Bestiário", () => {
     listarBestiario.mockResolvedValue([criatura]);
     abrir();
     expect(await screen.findByText("Lobo Sombrio")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "+ Nova criatura" }));
     expect(screen.getByRole("button", { name: "Cadastrar criatura" })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Imagem/)).toBeInTheDocument();
   });
@@ -107,6 +108,7 @@ describe("Bestiário", () => {
     abrir();
     expect(await screen.findByText("Lobo Sombrio")).toBeInTheDocument();
     await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "+ Nova criatura" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Cadastrar criatura" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Excluir" })).toBeNull();
       expect(screen.queryByLabelText(/^Imagem/)).toBeNull();

@@ -183,11 +183,13 @@ export default function Bestiary() {
   const [avisoReuso, setAvisoReuso] = useState("");
   const [form, setForm] = useState<CriaturaInput>(VAZIO);
   const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [salvando, setSalvando] = useState(false);
 
   // Organização e busca
   const [modoOrganizacao, setModoOrganizacao] = useState<ModoOrganizacao>("tipo");
   const [subfiltro, setSubfiltro] = useState<string>("todas");
+  const [filtroVisibilidade, setFiltroVisibilidade] = useState<"todas" | "reveladas" | "ocultas">("todas");
   const [busca, setBusca] = useState("");
 
   // Reutilização entre campanhas (mesma lógica do catálogo de itens da Loja)
@@ -317,8 +319,10 @@ export default function Bestiary() {
 
   const criaturasFiltradas = useMemo(() => {
     const termo = busca.trim().toLowerCase();
-    if (!termo) return criaturas;
     return criaturas.filter((c) => {
+      if (isMaster && filtroVisibilidade === "reveladas" && !c.visivel) return false;
+      if (isMaster && filtroVisibilidade === "ocultas" && c.visivel) return false;
+      if (!termo) return true;
       const nomePadrao = formatarNomePadronizado(c.nome, c.localizacao_faccao).toLowerCase();
       const desc = (c.descricao ?? "").toLowerCase();
       const cat = c.categoria_tipo ? CATEGORIA_MAP.get(c.categoria_tipo as never)?.label ?? "" : "";
@@ -330,32 +334,54 @@ export default function Bestiary() {
         bioma.toLowerCase().includes(termo)
       );
     });
-  }, [busca, criaturas]);
+  }, [busca, criaturas, filtroVisibilidade, isMaster]);
 
   const grupos = useMemo(
     () => agruparCriaturas(criaturasFiltradas, modoOrganizacao, subfiltro),
     [criaturasFiltradas, modoOrganizacao, subfiltro],
   );
 
+  const resumoStats = useMemo(() => {
+    const reveladas = criaturas.filter((c) => c.visivel).length;
+    const npcs = criaturas.filter((c) => c.tipo === "npc").length;
+    return { total: criaturas.length, reveladas, npcs };
+  }, [criaturas]);
+
   const opcoesSubfiltro = useMemo(() => {
+    const contar = (predicado: (c: Criatura) => boolean) =>
+      criaturasFiltradas.filter(predicado).length;
+
     if (modoOrganizacao === "tipo") {
-      return CATEGORIAS_TIPO.map((c) => ({ id: c.id, label: c.label }));
+      return CATEGORIAS_TIPO.map((c) => ({
+        id: c.id,
+        label: c.label,
+        count: contar((item) => item.categoria_tipo === c.id),
+      })).filter((op) => op.count > 0);
     }
     if (modoOrganizacao === "nd") {
-      return FAIXAS_ND.map((n) => ({ id: n.id, label: `${n.label} (${n.faixa})` }));
+      return FAIXAS_ND.map((n) => ({
+        id: n.id,
+        label: `${n.label} (${n.faixa})`,
+        count: contar((item) => item.faixa_nd === n.id),
+      })).filter((op) => op.count > 0);
     }
     if (modoOrganizacao === "bioma") {
-      return BIOMAS_REGIAO.map((b) => ({ id: b.id, label: b.label }));
+      return BIOMAS_REGIAO.map((b) => ({
+        id: b.id,
+        label: b.label,
+        count: contar((item) => item.bioma === b.id),
+      })).filter((op) => op.count > 0);
     }
-    const locais = Array.from(
-      new Set(
-        criaturas
-          .filter((c) => c.tipo === "npc" || Boolean(c.localizacao_faccao?.trim()))
-          .map((c) => c.localizacao_faccao?.trim() || "Sem localização / facção"),
-      ),
-    ).sort((a, b) => a.localeCompare(b, "pt-BR"));
-    return locais.map((loc) => ({ id: loc, label: loc }));
-  }, [criaturas, modoOrganizacao]);
+    const mapaLocais = new Map<string, number>();
+    for (const c of criaturasFiltradas) {
+      if (c.tipo !== "npc" && !c.localizacao_faccao?.trim()) continue;
+      const chave = c.localizacao_faccao?.trim() || "Sem localização / facção";
+      mapaLocais.set(chave, (mapaLocais.get(chave) ?? 0) + 1);
+    }
+    return Array.from(mapaLocais.entries())
+      .sort(([a], [b]) => a.localeCompare(b, "pt-BR"))
+      .map(([loc, count]) => ({ id: loc, label: loc, count }));
+  }, [criaturasFiltradas, modoOrganizacao]);
 
   function mudarModoOrganizacao(novoModo: ModoOrganizacao) {
     setModoOrganizacao(novoModo);
@@ -372,11 +398,14 @@ export default function Bestiary() {
   function limparFormulario() {
     setForm(VAZIO);
     setEditandoId(null);
+    setMostrarFormulario(false);
     limparImagemSelecionada();
   }
 
   function editar(c: Criatura) {
     setEditandoId(c.id);
+    setMostrarFormulario(true);
+    setMostrarCatalogoReuso(false);
     limparImagemSelecionada();
     setForm({
       nome: c.nome,
@@ -633,18 +662,66 @@ export default function Bestiary() {
                 ? "Organize criaturas por Tipo, Nível (ND), Bioma ou NPCs por Local/Facção e reutilize entre campanhas."
                 : "Criaturas que seu grupo já encontrou."}
             </p>
+            {!loading && criaturas.length > 0 && (
+              <div className="bestiary-stats-bar" aria-label="Resumo do Bestiário">
+                <span>
+                  <strong>{resumoStats.total}</strong>{" "}
+                  {resumoStats.total === 1 ? "criatura" : "criaturas"}
+                </span>
+                {isMaster && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      <strong>{resumoStats.reveladas}</strong>{" "}
+                      {resumoStats.reveladas === 1 ? "revelada" : "reveladas"}
+                    </span>
+                  </>
+                )}
+                {resumoStats.npcs > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      <strong>{resumoStats.npcs}</strong>{" "}
+                      {resumoStats.npcs === 1 ? "NPC" : "NPCs"}
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
           </div>
           {isMaster && (
-            <button
-              type="button"
-              className="bestiary-button ghost"
-              onClick={() => {
-                setMostrarCatalogoReuso((atual) => !atual);
-                setAvisoReuso("");
-              }}
-            >
-              {mostrarCatalogoReuso ? "Fechar catálogo" : "Reutilizar de outras campanhas"}
-            </button>
+            <div className="bestiary-header-actions">
+              <button
+                type="button"
+                className="bestiary-button"
+                aria-expanded={mostrarFormulario}
+                onClick={() => {
+                  if (mostrarFormulario) {
+                    limparFormulario();
+                  } else {
+                    setEditandoId(null);
+                    setForm(VAZIO);
+                    setMostrarFormulario(true);
+                    setMostrarCatalogoReuso(false);
+                  }
+                }}
+              >
+                {mostrarFormulario ? "Fechar formulário" : "+ Nova criatura"}
+              </button>
+              <button
+                type="button"
+                className="bestiary-button ghost"
+                aria-expanded={mostrarCatalogoReuso}
+                onClick={() => {
+                  const proximo = !mostrarCatalogoReuso;
+                  setMostrarCatalogoReuso(proximo);
+                  if (proximo) setMostrarFormulario(false);
+                  setAvisoReuso("");
+                }}
+              >
+                {mostrarCatalogoReuso ? "Fechar catálogo" : "Reutilizar de outras campanhas"}
+              </button>
+            </div>
           )}
         </div>
       </header>
@@ -763,177 +840,197 @@ export default function Bestiary() {
         </form>
       )}
 
-      {isMaster && (
+      {isMaster && mostrarFormulario && (
         <form className="bestiary-form" onSubmit={enviar}>
-          <h2>{editandoId ? "Editar criatura" : "Nova criatura"}</h2>
-          <div className="bestiary-grid">
-            <label>
-              Nome
-              <input
-                value={form.nome}
-                onChange={(e) => setForm({ ...form, nome: e.target.value })}
-                maxLength={80}
-              />
-            </label>
-            <label>
-              Tipo
-              <select
-                value={form.tipo}
-                onChange={(e) => setForm({ ...form, tipo: e.target.value as CriaturaTipo })}
-              >
-                <option value="inimigo">Inimigo</option>
-                <option value="boss">Chefe</option>
-                <option value="npc">NPC</option>
-              </select>
-            </label>
-            <label>
-              Nível de ameaça
-              <input
-                value={form.nivel_ameaca ?? ""}
-                onChange={(e) => setForm({ ...form, nivel_ameaca: e.target.value })}
-                placeholder="Ex: ND 02"
-                maxLength={20}
-              />
-            </label>
-            <label>
-              Vida
-              <input
-                type="number"
-                min={0}
-                value={form.vida ?? ""}
-                onChange={(e) =>
-                  setForm({ ...form, vida: e.target.value === "" ? null : Number(e.target.value) })
-                }
-              />
-            </label>
-          </div>
-
-          <div className="bestiary-grid">
-            <label>
-              Categoria (Tipo de Criatura)
-              <select
-                value={form.categoria_tipo ?? ""}
-                onChange={(e) =>
-                  setForm({ ...form, categoria_tipo: e.target.value || null })
-                }
-              >
-                <option value="">Não definida</option>
-                {CATEGORIAS_TIPO.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.id.slice(0, 2)} · {cat.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Nível de Desafio (ND)
-              <select
-                value={form.faixa_nd ?? ""}
-                onChange={(e) => setForm({ ...form, faixa_nd: e.target.value || null })}
-              >
-                <option value="">Não definido</option>
-                {FAIXAS_ND.map((nd) => (
-                  <option key={nd.id} value={nd.id}>
-                    {nd.label} ({nd.faixa})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Bioma ou Região
-              <select
-                value={form.bioma ?? ""}
-                onChange={(e) => setForm({ ...form, bioma: e.target.value || null })}
-              >
-                <option value="">Não definido</option>
-                {BIOMAS_REGIAO.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.id.slice(0, 2)} · {b.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Localização ou Facção
-              <input
-                value={form.localizacao_faccao ?? ""}
-                onChange={(e) => setForm({ ...form, localizacao_faccao: e.target.value })}
-                placeholder="Ex: Cidade Capital, Guilda dos Ladrões"
-                maxLength={80}
-              />
-            </label>
-          </div>
-
-          {form.localizacao_faccao?.trim() && form.nome.trim() && (
-            <p className="bestiary-tag-preview">
-              Identificação rápida:{" "}
-              <strong>{formatarNomePadronizado(form.nome, form.localizacao_faccao)}</strong>
-            </p>
-          )}
-
-          <label>
-            Descrição
-            <textarea
-              rows={3}
-              value={form.descricao ?? ""}
-              onChange={(e) => setForm({ ...form, descricao: e.target.value })}
-            />
-          </label>
-          <div className="bestiary-grid two">
-            <label>
-              Ataques
-              <textarea
-                rows={2}
-                value={form.ataques ?? ""}
-                onChange={(e) => setForm({ ...form, ataques: e.target.value })}
-              />
-            </label>
-            <label>
-              Fraquezas
-              <textarea
-                rows={2}
-                value={form.fraquezas ?? ""}
-                onChange={(e) => setForm({ ...form, fraquezas: e.target.value })}
-              />
-            </label>
-          </div>
-
-          <div className="bestiary-image-field">
-            <label htmlFor="bestiary-imagem">Imagem (JPG, PNG, WEBP ou GIF · até 2 MB)</label>
-            <input
-              id="bestiary-imagem"
-              ref={inputArquivoRef}
-              type="file"
-              accept={IMAGEM_TIPOS_ACEITOS.join(",")}
-              onChange={aoEscolherImagem}
-            />
-            {imagemExibida && (
-              <div className="bestiary-image-preview">
-                <img src={imagemExibida} alt="Prévia da criatura" />
-                <button type="button" className="bestiary-button danger" onClick={aoRemoverImagem}>
-                  Remover imagem
-                </button>
-              </div>
-            )}
-          </div>
-
-          <label className="bestiary-check">
-            <input
-              type="checkbox"
-              checked={form.visivel}
-              onChange={(e) => setForm({ ...form, visivel: e.target.checked })}
-            />
-            Revelada aos jogadores
-          </label>
-          <div className="bestiary-actions">
-            <button type="submit" className="bestiary-button" disabled={salvando}>
-              {salvando ? "Salvando..." : editandoId ? "Salvar alterações" : "Cadastrar criatura"}
+          <div className="bestiary-form-header">
+            <h2>{editandoId ? "Editar criatura" : "Nova criatura"}</h2>
+            <button
+              type="button"
+              className="bestiary-button ghost small"
+              onClick={limparFormulario}
+            >
+              Fechar
             </button>
-            {editandoId && (
+          </div>
+
+          <fieldset className="bestiary-form-section">
+            <legend>1. Identidade &amp; Localização</legend>
+            <div className="bestiary-grid two-one">
+              <label>
+                Nome
+                <input
+                  value={form.nome}
+                  onChange={(e) => setForm({ ...form, nome: e.target.value })}
+                  maxLength={80}
+                />
+              </label>
+              <label>
+                Tipo
+                <select
+                  value={form.tipo}
+                  onChange={(e) => setForm({ ...form, tipo: e.target.value as CriaturaTipo })}
+                >
+                  <option value="inimigo">Inimigo</option>
+                  <option value="boss">Chefe</option>
+                  <option value="npc">NPC</option>
+                </select>
+              </label>
+              <label>
+                Localização ou Facção (opcional)
+                <input
+                  value={form.localizacao_faccao ?? ""}
+                  onChange={(e) => setForm({ ...form, localizacao_faccao: e.target.value })}
+                  placeholder="Ex: Cidade Capital, Guilda dos Ladrões"
+                  maxLength={80}
+                />
+              </label>
+            </div>
+            {form.localizacao_faccao?.trim() && form.nome.trim() && (
+              <p className="bestiary-tag-preview">
+                Identificação rápida:{" "}
+                <strong>{formatarNomePadronizado(form.nome, form.localizacao_faccao)}</strong>
+              </p>
+            )}
+          </fieldset>
+
+          <fieldset className="bestiary-form-section">
+            <legend>2. Classificação &amp; Combate (opcional)</legend>
+            <div className="bestiary-grid three">
+              <label>
+                Categoria (Tipo de Criatura)
+                <select
+                  value={form.categoria_tipo ?? ""}
+                  onChange={(e) =>
+                    setForm({ ...form, categoria_tipo: e.target.value || null })
+                  }
+                >
+                  <option value="">Não definida</option>
+                  {CATEGORIAS_TIPO.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.id.slice(0, 2)} · {cat.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Nível de Desafio (ND)
+                <select
+                  value={form.faixa_nd ?? ""}
+                  onChange={(e) => setForm({ ...form, faixa_nd: e.target.value || null })}
+                >
+                  <option value="">Não definido</option>
+                  {FAIXAS_ND.map((nd) => (
+                    <option key={nd.id} value={nd.id}>
+                      {nd.label} ({nd.faixa})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Bioma ou Região
+                <select
+                  value={form.bioma ?? ""}
+                  onChange={(e) => setForm({ ...form, bioma: e.target.value || null })}
+                >
+                  <option value="">Não definido</option>
+                  {BIOMAS_REGIAO.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.id.slice(0, 2)} · {b.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="bestiary-grid two">
+              <label>
+                Nível de ameaça
+                <input
+                  value={form.nivel_ameaca ?? ""}
+                  onChange={(e) => setForm({ ...form, nivel_ameaca: e.target.value })}
+                  placeholder="Ex: ND 02"
+                  maxLength={20}
+                />
+              </label>
+              <label>
+                Vida
+                <input
+                  type="number"
+                  min={0}
+                  value={form.vida ?? ""}
+                  onChange={(e) =>
+                    setForm({ ...form, vida: e.target.value === "" ? null : Number(e.target.value) })
+                  }
+                />
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset className="bestiary-form-section">
+            <legend>3. Detalhes, Táticas &amp; Imagem</legend>
+            <label>
+              Descrição
+              <textarea
+                rows={3}
+                value={form.descricao ?? ""}
+                onChange={(e) => setForm({ ...form, descricao: e.target.value })}
+              />
+            </label>
+            <div className="bestiary-grid two">
+              <label>
+                Ataques
+                <textarea
+                  rows={2}
+                  value={form.ataques ?? ""}
+                  onChange={(e) => setForm({ ...form, ataques: e.target.value })}
+                />
+              </label>
+              <label>
+                Fraquezas
+                <textarea
+                  rows={2}
+                  value={form.fraquezas ?? ""}
+                  onChange={(e) => setForm({ ...form, fraquezas: e.target.value })}
+                />
+              </label>
+            </div>
+
+            <div className="bestiary-image-field">
+              <label htmlFor="bestiary-imagem">Imagem (JPG, PNG, WEBP ou GIF · até 2 MB)</label>
+              <input
+                id="bestiary-imagem"
+                ref={inputArquivoRef}
+                type="file"
+                accept={IMAGEM_TIPOS_ACEITOS.join(",")}
+                onChange={aoEscolherImagem}
+              />
+              {imagemExibida && (
+                <div className="bestiary-image-preview">
+                  <img src={imagemExibida} alt="Prévia da criatura" />
+                  <button type="button" className="bestiary-button danger" onClick={aoRemoverImagem}>
+                    Remover imagem
+                  </button>
+                </div>
+              )}
+            </div>
+          </fieldset>
+
+          <div className="bestiary-form-footer">
+            <label className="bestiary-check">
+              <input
+                type="checkbox"
+                checked={form.visivel}
+                onChange={(e) => setForm({ ...form, visivel: e.target.checked })}
+              />
+              Revelada aos jogadores
+            </label>
+            <div className="bestiary-actions">
+              <button type="submit" className="bestiary-button" disabled={salvando}>
+                {salvando ? "Salvando..." : editandoId ? "Salvar alterações" : "Cadastrar criatura"}
+              </button>
               <button type="button" className="bestiary-button ghost" onClick={limparFormulario}>
                 Cancelar
               </button>
-            )}
+            </div>
           </div>
         </form>
       )}
@@ -979,14 +1076,30 @@ export default function Bestiary() {
             </button>
           </div>
 
-          <input
-            type="search"
-            className="bestiary-search"
-            aria-label="Buscar no Bestiário"
-            placeholder="Buscar por nome, [Localização], facção ou bioma..."
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-          />
+          <div className="bestiary-organizer-filters">
+            {isMaster && (
+              <select
+                aria-label="Filtrar por visibilidade"
+                className="bestiary-visibility-select"
+                value={filtroVisibilidade}
+                onChange={(e) =>
+                  setFiltroVisibilidade(e.target.value as "todas" | "reveladas" | "ocultas")
+                }
+              >
+                <option value="todas">Todas</option>
+                <option value="reveladas">Reveladas</option>
+                <option value="ocultas">Ocultas</option>
+              </select>
+            )}
+            <input
+              type="search"
+              className="bestiary-search"
+              aria-label="Buscar no Bestiário"
+              placeholder="Buscar por nome, [Localização], facção ou bioma..."
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+            />
+          </div>
         </div>
 
         {opcoesSubfiltro.length > 0 && (
@@ -996,7 +1109,7 @@ export default function Bestiary() {
               className={`bestiary-pill ${subfiltro === "todas" ? "active" : ""}`}
               onClick={() => setSubfiltro("todas")}
             >
-              Todas
+              Todas ({criaturasFiltradas.length})
             </button>
             {opcoesSubfiltro.map((op) => (
               <button
@@ -1005,7 +1118,7 @@ export default function Bestiary() {
                 className={`bestiary-pill ${subfiltro === op.id ? "active" : ""}`}
                 onClick={() => setSubfiltro(op.id)}
               >
-                {op.label}
+                {op.label} ({op.count})
               </button>
             ))}
           </div>
@@ -1092,44 +1205,62 @@ export default function Bestiary() {
                           loading="lazy"
                         />
                       )}
-                      <header>
-                        <h3>
-                          {c.localizacao_faccao?.trim() && (
-                            <span className="bestiary-location-tag">
-                              [{c.localizacao_faccao.trim()}]
-                            </span>
-                          )}{" "}
-                          {c.nome}
-                        </h3>
-                        <span>
-                          {TIPO_LABEL[c.tipo]}
-                          {c.nivel_ameaca ? ` · ameaça ${c.nivel_ameaca}` : ""}
-                          {c.vida !== null ? ` · vida ${c.vida}` : ""}
-                        </span>
-                        <div className="bestiary-badges">
-                          {catInfo && <span className="bestiary-badge">{catInfo.label}</span>}
-                          {ndInfo && <span className="bestiary-badge">{ndInfo.faixa}</span>}
-                          {biomaInfo && <span className="bestiary-badge">{biomaInfo.label}</span>}
+                      <header className="bestiary-card-header">
+                        <div className="bestiary-card-title-row">
+                          <h3>
+                            {c.localizacao_faccao?.trim() && (
+                              <span className="bestiary-location-tag">
+                                [{c.localizacao_faccao.trim()}]
+                              </span>
+                            )}{" "}
+                            {c.nome}
+                          </h3>
+                          {isMaster && (
+                            <em className={`bestiary-status-pill ${c.visivel ? "revealed" : "secret"}`}>
+                              {c.visivel ? "Revelada" : "Oculta"}
+                            </em>
+                          )}
                         </div>
-                        {isMaster && (
-                          <em className={c.visivel ? "revealed" : "secret"}>
-                            {c.visivel ? "Revelada" : "Oculta"}
-                          </em>
+                        <div className="bestiary-stat-strip">
+                          <span className={`bestiary-stat-type tipo-${c.tipo}`}>
+                            {TIPO_LABEL[c.tipo]}
+                          </span>
+                          {c.nivel_ameaca && (
+                            <span className="bestiary-stat-chip">
+                              Ameaça <strong>{c.nivel_ameaca}</strong>
+                            </span>
+                          )}
+                          {c.vida !== null && (
+                            <span className="bestiary-stat-chip">
+                              Vida <strong>{c.vida}</strong>
+                            </span>
+                          )}
+                        </div>
+                        {(catInfo || ndInfo || biomaInfo) && (
+                          <div className="bestiary-badges">
+                            {catInfo && <span className="bestiary-badge cat">{catInfo.label}</span>}
+                            {ndInfo && <span className="bestiary-badge nd">{ndInfo.faixa}</span>}
+                            {biomaInfo && <span className="bestiary-badge bioma">{biomaInfo.label}</span>}
+                          </div>
                         )}
                       </header>
-                      {c.descricao && <p>{c.descricao}</p>}
-                      {c.ataques && (
-                        <p>
-                          <strong>Ataques:</strong> {c.ataques}
-                        </p>
-                      )}
-                      {c.fraquezas && (
-                        <p>
-                          <strong>Fraquezas:</strong> {c.fraquezas}
-                        </p>
-                      )}
+                      <div className="bestiary-card-body">
+                        {c.descricao && <p className="bestiary-card-desc">{c.descricao}</p>}
+                        {c.ataques && (
+                          <div className="bestiary-callout attack">
+                            <strong>Ataques</strong>
+                            <p>{c.ataques}</p>
+                          </div>
+                        )}
+                        {c.fraquezas && (
+                          <div className="bestiary-callout weakness">
+                            <strong>Fraquezas</strong>
+                            <p>{c.fraquezas}</p>
+                          </div>
+                        )}
+                      </div>
                       {isMaster && (
-                        <div className="bestiary-actions">
+                        <div className="bestiary-actions bestiary-card-footer">
                           <button
                             type="button"
                             className="bestiary-button ghost"
@@ -1146,7 +1277,7 @@ export default function Bestiary() {
                           </button>
                           <button
                             type="button"
-                            className="bestiary-button danger"
+                            className="bestiary-button danger bestiary-delete-btn"
                             onClick={() => void excluir(c)}
                           >
                             Excluir
