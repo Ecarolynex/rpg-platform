@@ -2,11 +2,180 @@ import { supabase } from "./supabase";
 
 export type CriaturaTipo = "inimigo" | "boss" | "npc";
 
+export type CategoriaTipo =
+  | "01_Humanoides"
+  | "02_Feras_e_Animais"
+  | "03_Mortos_Vivos"
+  | "04_Monstruosidades_e_Aberracoes"
+  | "05_Elementais_e_Constructos"
+  | "06_Extraplanares"
+  | "07_Dragoes_e_Chefes";
+
+export type FaixaND =
+  | "01_Nivel_Baixo"
+  | "02_Nivel_Medio"
+  | "03_Nivel_Alto"
+  | "04_Epico_e_Mortal";
+
+export type BiomaRegiao =
+  | "01_Urbano_e_Subterraneo"
+  | "02_Florestas_e_Pantanos"
+  | "03_Montanhas_e_Cavernas"
+  | "04_Desertos_e_Planicies"
+  | "05_Aquatico";
+
+export type ModoOrganizacao = "tipo" | "nd" | "bioma" | "npc";
+
+export const CATEGORIAS_TIPO: ReadonlyArray<{
+  id: CategoriaTipo;
+  label: string;
+  exemplos: string;
+}> = [
+  {
+    id: "01_Humanoides",
+    label: "Humanoides",
+    exemplos: "Bandidos, guardas, cultistas, goblins, orcs.",
+  },
+  {
+    id: "02_Feras_e_Animais",
+    label: "Feras e Animais",
+    exemplos: "Lobos, ursos, aranhas gigantes, montarias.",
+  },
+  {
+    id: "03_Mortos_Vivos",
+    label: "Mortos-Vivos",
+    exemplos: "Esqueletos, zumbis, vampiros, fantasmas.",
+  },
+  {
+    id: "04_Monstruosidades_e_Aberracoes",
+    label: "Monstruosidades e Aberrações",
+    exemplos: "Criaturas mágicas, mutantes, horrores cósmicos.",
+  },
+  {
+    id: "05_Elementais_e_Constructos",
+    label: "Elementais e Constructos",
+    exemplos: "Golens, espíritos da natureza, estátuas animadas.",
+  },
+  {
+    id: "06_Extraplanares",
+    label: "Extraplanares",
+    exemplos: "Demônios, anjos, fadas, entidades de outras dimensões.",
+  },
+  {
+    id: "07_Dragoes_e_Chefes",
+    label: "Dragões e Chefes",
+    exemplos: "Criaturas colossais ou inimigos únicos de final de arco.",
+  },
+];
+
+export const FAIXAS_ND: ReadonlyArray<{
+  id: FaixaND;
+  label: string;
+  faixa: string;
+  descricao: string;
+}> = [
+  {
+    id: "01_Nivel_Baixo",
+    label: "Nível Baixo",
+    faixa: "ND 0 a 2",
+    descricao: "Inimigos iniciais e lacaios fracos.",
+  },
+  {
+    id: "02_Nivel_Medio",
+    label: "Nível Médio",
+    faixa: "ND 3 a 6",
+    descricao: "Ameaças padrão para grupos já equipados.",
+  },
+  {
+    id: "03_Nivel_Alto",
+    label: "Nível Alto",
+    faixa: "ND 7 a 12",
+    descricao: "Monstros perigosos que exigem estratégia.",
+  },
+  {
+    id: "04_Epico_e_Mortal",
+    label: "Épico e Mortal",
+    faixa: "ND 13+",
+    descricao: "Ameaças de fim de campanha.",
+  },
+];
+
+export const BIOMAS_REGIAO: ReadonlyArray<{
+  id: BiomaRegiao;
+  label: string;
+  exemplos: string;
+}> = [
+  {
+    id: "01_Urbano_e_Subterraneo",
+    label: "Urbano e Subterrâneo",
+    exemplos: "Esgotos, tavernas, masmorras, ruínas.",
+  },
+  {
+    id: "02_Florestas_e_Pantanos",
+    label: "Florestas e Pântanos",
+    exemplos: "Matas fechadas, selvas, pântanos sombrios.",
+  },
+  {
+    id: "03_Montanhas_e_Cavernas",
+    label: "Montanhas e Cavernas",
+    exemplos: "Picos gelados, minas abandonadas, vulcões.",
+  },
+  {
+    id: "04_Desertos_e_Planicies",
+    label: "Desertos e Planícies",
+    exemplos: "Estradas, savanas, terras áridas.",
+  },
+  {
+    id: "05_Aquatico",
+    label: "Aquático",
+    exemplos: "Rios, oceanos, ilhas e navios.",
+  },
+];
+
+export const COMPARACAO_METODOS: ReadonlyArray<{
+  modo: ModoOrganizacao;
+  metodo: string;
+  melhorPara: string;
+  pontoFraco: string;
+}> = [
+  {
+    modo: "tipo",
+    metodo: "Por Tipo (Recomendado)",
+    melhorPara: "Encontrar rápido algo que você já tem em mente.",
+    pontoFraco: "Não mostra se o monstro é forte ou fraco de cara.",
+  },
+  {
+    modo: "nd",
+    metodo: "Por Nível (ND)",
+    melhorPara: "Montar combates equilibrados de última hora.",
+    pontoFraco: "Mistura criaturas sem relação temática na mesma pasta.",
+  },
+  {
+    modo: "bioma",
+    metodo: "Por Bioma",
+    melhorPara: "Gerar encontros aleatórios durante viagens.",
+    pontoFraco: "Muitos monstros vivem em vários lugares (ex: lobos ou bandidos).",
+  },
+];
+
+export function formatarNomePadronizado(
+  nome: string,
+  localizacaoFaccao?: string | null,
+): string {
+  const nomeLimpo = nome.trim();
+  const tag = localizacaoFaccao?.trim();
+  return tag ? `[${tag}] ${nomeLimpo}` : nomeLimpo;
+}
+
 export interface Criatura {
   id: string;
   campanha_id: string;
   nome: string;
   tipo: CriaturaTipo;
+  categoria_tipo?: string | null;
+  faixa_nd?: string | null;
+  bioma?: string | null;
+  localizacao_faccao?: string | null;
   nivel_ameaca: string | null;
   vida: number | null;
   descricao: string | null;
@@ -19,7 +188,19 @@ export interface Criatura {
 
 export type CriaturaInput = Pick<
   Criatura,
-  "nome" | "tipo" | "nivel_ameaca" | "vida" | "descricao" | "ataques" | "fraquezas" | "imagem_url" | "visivel"
+  | "nome"
+  | "tipo"
+  | "categoria_tipo"
+  | "faixa_nd"
+  | "bioma"
+  | "localizacao_faccao"
+  | "nivel_ameaca"
+  | "vida"
+  | "descricao"
+  | "ataques"
+  | "fraquezas"
+  | "imagem_url"
+  | "visivel"
 >;
 
 const BUCKET = "bestiario";
@@ -39,6 +220,17 @@ export async function listarBestiario(campanhaId: string): Promise<Criatura[]> {
     .order("nome", { ascending: true });
 
   if (error) throw mensagem(error, "Não foi possível carregar o Bestiário.");
+  return (data ?? []) as Criatura[];
+}
+
+// Lista criaturas de todas as campanhas acessíveis ao usuário para reutilização.
+export async function listarCatalogoBestiario(): Promise<Criatura[]> {
+  const { data, error } = await supabase
+    .from("bestiario")
+    .select("*")
+    .order("nome", { ascending: true });
+
+  if (error) throw mensagem(error, "Não foi possível carregar o catálogo do Bestiário.");
   return (data ?? []) as Criatura[];
 }
 
@@ -92,6 +284,28 @@ export async function salvarCriatura(
     .from("bestiario")
     .insert({ ...dados, campanha_id: campanhaId, criado_por: user.id });
   if (error) throw mensagem(error, "Não foi possível cadastrar a criatura.");
+}
+
+export async function reutilizarCriaturaNaCampanha(
+  campanhaId: string,
+  criatura: Criatura,
+  visivel = false,
+): Promise<void> {
+  await salvarCriatura(campanhaId, {
+    nome: criatura.nome,
+    tipo: criatura.tipo,
+    categoria_tipo: criatura.categoria_tipo ?? null,
+    faixa_nd: criatura.faixa_nd ?? null,
+    bioma: criatura.bioma ?? null,
+    localizacao_faccao: criatura.localizacao_faccao ?? null,
+    nivel_ameaca: criatura.nivel_ameaca,
+    vida: criatura.vida,
+    descricao: criatura.descricao,
+    ataques: criatura.ataques,
+    fraquezas: criatura.fraquezas,
+    imagem_url: criatura.imagem_url,
+    visivel,
+  });
 }
 
 export async function alternarVisibilidadeCriatura(
