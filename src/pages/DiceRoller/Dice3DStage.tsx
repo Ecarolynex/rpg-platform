@@ -18,6 +18,24 @@ interface Dice3DStageProps {
   animationDurationMs?: number;
 }
 
+const TRAY_SURFACE_Y = 0.07;
+const _tmpVertex = new THREE.Vector3();
+
+function computeMinWorldY(
+  geometry: THREE.BufferGeometry,
+  quaternion: THREE.Quaternion,
+  scale: number,
+): number {
+  const pos = geometry.attributes.position;
+  if (!pos || pos.count === 0) return -1;
+  let minY = Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    _tmpVertex.fromBufferAttribute(pos, i).applyQuaternion(quaternion).multiplyScalar(scale);
+    if (_tmpVertex.y < minY) minY = _tmpVertex.y;
+  }
+  return minY;
+}
+
 function isWebGLSupported(): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") return false;
   try {
@@ -170,8 +188,8 @@ export function Dice3DStage({
     sceneRef.current = scene;
 
     const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 50);
-    camera.position.set(0, 3.4, 5.6);
-    camera.lookAt(0, 0.18, 0);
+    camera.position.set(0, 4.3, 6.8);
+    camera.lookAt(0, 0.95, 0);
     cameraRef.current = camera;
 
     renderer.setSize(width, height);
@@ -315,8 +333,6 @@ export function Dice3DStage({
           } else {
             posY = 0;
           }
-          dieMesh.position.y = posY + 0.22;
-
           // Rotation: high-speed tumbling blending into target quaternion
           if (progress < 0.65) {
             const speed = (1 - progress * 0.7) * 22;
@@ -330,15 +346,17 @@ export function Dice3DStage({
           }
 
           if (progress >= 1) {
-            dieMesh.position.y = 0.22;
             dieMesh.quaternion.copy(rollTargetQuatRef.current);
             rollStartTimeRef.current = null;
           }
+
+          const floorRestingY =
+            TRAY_SURFACE_Y -
+            computeMinWorldY(dieMesh.geometry, dieMesh.quaternion, dieMesh.scale.x);
+          dieMesh.position.y = posY + floorRestingY;
         } else {
           // IDLE HOVER
           idleSpinRef.current += delta * 0.3;
-          const hoverY = 0.26 + Math.sin(time * 0.002) * 0.06;
-          dieMesh.position.y = hoverY;
 
           if (isDraggingRef.current) {
             dieMesh.rotation.copy(manualEulerRef.current);
@@ -346,6 +364,12 @@ export function Dice3DStage({
             dieMesh.rotation.y += delta * 0.22;
             dieMesh.rotation.x = Math.sin(time * 0.001) * 0.06;
           }
+
+          const floorRestingY =
+            TRAY_SURFACE_Y -
+            computeMinWorldY(dieMesh.geometry, dieMesh.quaternion, dieMesh.scale.x);
+          const hoverOffset = 0.16 + Math.sin(time * 0.002) * 0.05;
+          dieMesh.position.y = floorRestingY + hoverOffset;
         }
       }
 
@@ -393,12 +417,16 @@ export function Dice3DStage({
     mesh.castShadow = true;
     mesh.receiveShadow = false; // Prevents self-shadowing acne
     mesh.scale.setScalar(definition.scale);
-    mesh.position.set(0, 0.26, 0);
 
     // Initial resting orientation
     const initValue = latestRoll?.natural ?? (die === 20 ? 20 : die === 100 ? 100 : die);
     const initQuat = computeTargetQuaternion(initValue, definition);
     mesh.quaternion.copy(initQuat);
+    const initY =
+      TRAY_SURFACE_Y -
+      computeMinWorldY(definition.geometry, initQuat, definition.scale) +
+      0.16;
+    mesh.position.set(0, initY, 0);
 
     scene.add(mesh);
     dieMeshRef.current = mesh;
