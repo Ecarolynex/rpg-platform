@@ -14,6 +14,7 @@ const CampaignMap = lazy(() => import("./pages/CampaignMap/CampaignMap"));
 
 const ClassCatalog = lazy(() => import("./pages/ClassCatalog/ClassCatalog"));
 const DiceRollerPage = lazy(() => import("./pages/DiceRoller/DiceRollerPage"));
+const Credits = lazy(() => import("./pages/Credits/Credits"));
 
 const AppShell = lazy(() =>
   import("./components/layout/AppShell").then((module) => ({
@@ -48,6 +49,7 @@ function App() {
           <Route path="/regras/classes" element={<ClassCatalog />} />
           <Route path="/bestiario" element={<LazyBestiaryPanel />} />
           <Route path="/dados" element={<DiceRollerPage />} />
+          <Route path="/creditos" element={<Credits />} />
 
           {/* Compatibilidade: loja sem campanha */}
           <Route path="/loja" element={<Navigate to="/campanhas" replace />} />

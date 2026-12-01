@@ -121,6 +121,10 @@ export function AppShell() {
             Dados
           </NavLink>
 
+          <NavLink to="/creditos" onClick={() => setMenuAberto(false)}>
+            Créditos
+          </NavLink>
+
           {campanhaId && (
             <>
               <span className="app-sidebar-section">
