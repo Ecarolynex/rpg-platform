@@ -57,14 +57,30 @@ export interface CharacterAbility {
   nivel?: number;
 }
 
+export interface CharacterRulesSnapshot {
+  version: 1;
+  racaId?: string;
+  classeId?: string;
+  attributeBonuses: {
+    raca: Attributes;
+    classe: Attributes;
+  };
+  resources: {
+    hp: { raca: number; classe: number; max: number };
+    mp: { raca: number; classe: number; max: number };
+  };
+}
+
 export interface Character {
   id: string;
   /** Versão otimista da linha em `personagens`, não persistida dentro de `dados`. */
   dataVersion?: number;
   nome: string;
   raca: string;
+  racaId?: string;
   classe: string;
   classeId?: string;
+  ruleSnapshot?: CharacterRulesSnapshot;
   nivel: number;
   /** XP vive na coluna relacional `personagens.xp`, não no JSON de ficha. */
   xp?: number;

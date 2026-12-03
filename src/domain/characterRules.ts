@@ -13,7 +13,18 @@ import {
   type ClassDefinition,
   type PersonaBonusDefinition,
 } from "../data/personaRules";
-import type { Attributes, Character, InventoryItem } from "../types/character";
+import {
+  findRaceDefinition,
+  racasDaCampanha,
+  type CampaignRaceConfig,
+  type RaceDefinition,
+} from "../data/raceCatalog";
+import type {
+  Attributes,
+  Character,
+  CharacterRulesSnapshot,
+  InventoryItem,
+} from "../types/character";
 
 export interface CampaignClassRule {
   classe_id: string;
@@ -26,10 +37,13 @@ export interface CampaignClassRule {
 
 export interface CharacterRulesContext {
   classCatalog?: ClassDefinition[];
+  raceCatalog?: RaceDefinition[];
+  campaignRaceConfig?: CampaignRaceConfig;
   campaignClassBonuses?: CampaignClassBonuses;
   campaignClassContents?: CampaignClassRule[];
   equippedItemBonuses?: Partial<Record<BaseAttributeKey, number>>[];
   serverResourceMaximums?: { hpMax: number; mpMax: number };
+  useConfiguredInitialResources?: boolean;
 }
 
 export interface CharacterRuleBreakdown {
@@ -101,6 +115,18 @@ function getClassDefinition(
   );
 }
 
+function getRaceDefinition(
+  character: Pick<Character, "raca" | "racaId">,
+  context: CharacterRulesContext,
+): RaceDefinition | undefined {
+  if (!context.raceCatalog) return undefined;
+  const catalog = context.campaignRaceConfig
+    ? racasDaCampanha(context.raceCatalog, context.campaignRaceConfig)
+    : context.raceCatalog;
+  return catalog.find((race) => race.id === character.racaId)
+    ?? findRaceDefinition(character.raca, catalog);
+}
+
 function getCampaignOverride(
   character: Pick<Character, "classe" | "classeId">,
   overrides?: CampaignClassBonuses,
@@ -137,30 +163,46 @@ function getEquipmentBonuses(
 
 /** Calcula os totais sem modificar nem persistir atributos-base ou máximos derivados. */
 export function calculateDerivedCharacterStats(
-  character: Pick<Character, "raca" | "classe" | "classeId" | "filiacao" | "nivel" | "attributes" | "inventory">,
+  character: Pick<Character, "raca" | "racaId" | "classe" | "classeId" | "filiacao" | "nivel" | "attributes" | "inventory" | "ruleSnapshot">,
   context: CharacterRulesContext = {},
 ): DerivedCharacterStats {
   const catalog = context.classCatalog ?? DEFAULT_CLASS_CATALOG;
   const classDefinition = getClassDefinition(character, catalog);
+  const raceDefinition = getRaceDefinition(character, context);
   const override = getCampaignOverride(character, context.campaignClassBonuses);
   const campaignClass = getCampaignClassContent(character, context.campaignClassContents);
+  const snapshot = character.ruleSnapshot?.version === 1
+    ? character.ruleSnapshot
+    : undefined;
   const raceBonus = findPersonaBonus(RACE_BONUSES, character.raca);
   const affiliationBonus = findPersonaBonus(AFFILIATION_BONUSES, character.filiacao);
   const defaultClassBonus = findPersonaBonus(CLASS_BONUSES, character.classe);
 
   // Precedência: override explícito da campanha > classe criada na campanha > catálogo > regras locais.
-  const classAttributeBonus = override?.atributoBonus
+  const classAttributeBonus = snapshot?.attributeBonuses.classe
+    ?? override?.atributoBonus
     ?? (campaignClass
       ? campaignClass.bonus_atributos
       : classDefinition?.atributoBonus ?? defaultClassBonus?.atributoBonus);
-  const classHpBonus = override?.hpBonus
+  const classHpBonus = snapshot?.resources.hp.classe
+    ?? override?.hpBonus
     ?? (campaignClass
       ? campaignClass.bonus_hp
       : classDefinition?.hpBonus ?? defaultClassBonus?.hpBonus);
-  const classMpBonus = override?.mpBonus
+  const classMpBonus = snapshot?.resources.mp.classe
+    ?? override?.mpBonus
     ?? (campaignClass
       ? campaignClass.bonus_mp
       : classDefinition?.mpBonus ?? defaultClassBonus?.mpBonus);
+  const raceAttributeBonus = snapshot?.attributeBonuses.raca
+    ?? raceDefinition?.atributoBonus
+    ?? raceBonus?.atributoBonus;
+  const raceHpBonus = snapshot?.resources.hp.raca
+    ?? raceDefinition?.hpBonus
+    ?? raceBonus?.hpBonus;
+  const raceMpBonus = snapshot?.resources.mp.raca
+    ?? raceDefinition?.mpBonus
+    ?? raceBonus?.mpBonus;
 
   const breakdown: CharacterRuleBreakdown = {
     raca: emptyAttributes(),
@@ -168,18 +210,18 @@ export function calculateDerivedCharacterStats(
     filiacao: emptyAttributes(),
     equipamento: emptyAttributes(),
     hp: {
-      raca: raceBonus?.hpBonus ?? 0,
+      raca: raceHpBonus ?? 0,
       classe: classHpBonus ?? 0,
       filiacao: affiliationBonus?.hpBonus ?? 0,
     },
     mp: {
-      raca: raceBonus?.mpBonus ?? 0,
+      raca: raceMpBonus ?? 0,
       classe: classMpBonus ?? 0,
       filiacao: affiliationBonus?.mpBonus ?? 0,
     },
   };
 
-  addAttributeBonus(breakdown.raca, raceBonus?.atributoBonus);
+  addAttributeBonus(breakdown.raca, raceAttributeBonus);
   addAttributeBonus(breakdown.classe, classAttributeBonus);
   addAttributeBonus(breakdown.filiacao, affiliationBonus?.atributoBonus);
   for (const equipmentBonus of getEquipmentBonuses(character, context)) {
@@ -198,15 +240,23 @@ export function calculateDerivedCharacterStats(
   }
 
   const level = Math.max(1, Math.trunc(character.nivel || 1));
+  const configuredHp = breakdown.hp.raca + breakdown.hp.classe;
+  const configuredMp = breakdown.mp.raca + breakdown.mp.classe;
   const hpMax = Math.max(1, Math.min(
     LIMITE_RECURSO,
-    calcularVidaMaxima(character.classe, level, attributesFinal.constituicao) +
-      breakdown.hp.raca + breakdown.hp.classe + breakdown.hp.filiacao,
+    snapshot?.resources.hp.max
+      ?? (context.useConfiguredInitialResources
+        ? configuredHp
+        : calcularVidaMaxima(character.classe, level, attributesFinal.constituicao) +
+          breakdown.hp.raca + breakdown.hp.classe + breakdown.hp.filiacao),
   ));
   const mpMax = Math.max(0, Math.min(
     LIMITE_RECURSO,
-    calcularManaMaxima(attributesFinal.inteligencia) +
-      breakdown.mp.raca + breakdown.mp.classe + breakdown.mp.filiacao,
+    snapshot?.resources.mp.max
+      ?? (context.useConfiguredInitialResources
+        ? configuredMp
+        : calcularManaMaxima(attributesFinal.inteligencia) +
+          breakdown.mp.raca + breakdown.mp.classe + breakdown.mp.filiacao),
   ));
 
   return {
@@ -216,5 +266,33 @@ export function calculateDerivedCharacterStats(
     breakdown,
     hpMax: context.serverResourceMaximums?.hpMax ?? hpMax,
     mpMax: context.serverResourceMaximums?.mpMax ?? mpMax,
+  };
+}
+
+export function createCharacterRulesSnapshot(
+  stats: DerivedCharacterStats,
+  race?: Pick<RaceDefinition, "id">,
+  classe?: Pick<ClassDefinition, "id">,
+): CharacterRulesSnapshot {
+  return {
+    version: 1,
+    ...(race ? { racaId: race.id } : {}),
+    ...(classe ? { classeId: classe.id } : {}),
+    attributeBonuses: {
+      raca: { ...stats.breakdown.raca },
+      classe: { ...stats.breakdown.classe },
+    },
+    resources: {
+      hp: {
+        raca: stats.breakdown.hp.raca,
+        classe: stats.breakdown.hp.classe,
+        max: stats.hpMax,
+      },
+      mp: {
+        raca: stats.breakdown.mp.raca,
+        classe: stats.breakdown.mp.classe,
+        max: stats.mpMax,
+      },
+    },
   };
 }

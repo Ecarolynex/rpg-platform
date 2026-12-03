@@ -10,7 +10,6 @@ import {
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
-  RACAS,
   bonusProficiencia,
   formatarModificador,
   modificador,
@@ -18,9 +17,9 @@ import {
 import {
   ATTRIBUTE_CONFIG,
   CLASS_BONUSES,
-  RACE_BONUSES,
   type ClassDefinition,
 } from "../../../data/personaRules";
+import type { RaceResolvida } from "../../../data/raceCatalog";
 import type { DerivedCharacterStats } from "../../../domain/characterRules";
 import type { Campaign } from "../../../services/api";
 import type { Attributes, Skill } from "../../../types/character";
@@ -47,7 +46,6 @@ export interface CharacterDraftState {
   destreza: number;
   constituicao: number;
   inteligencia: number;
-  sabedoria?: number;
   carisma: number;
 }
 
@@ -95,12 +93,16 @@ export interface GrimoireModalProps {
   creatorCodeSuccess: string;
   onJoinCampaignByCode: () => Promise<boolean | void> | boolean | void;
   classesParaCriacao: ClassDefinition[];
+  racasParaCriacao: RaceResolvida[];
+  onSelectRace: (nome: string) => void;
   onSelectClass: (nome: string) => void;
   infoClasse: ReturnType<typeof montarInfoClasse>;
   liveCharacterStats: DerivedCharacterStats;
   hpMaxInicial: number;
   mpMaxInicial: number;
+  raceHpBonus: number;
   classHpBonus: number;
+  raceMpBonus: number;
   classMpBonus: number;
   customHpMax: number | null;
   setCustomHpMax: (value: number | null) => void;
@@ -111,6 +113,7 @@ export interface GrimoireModalProps {
   selectedAbilities: string[];
   onToggleAbility: (nome: string) => void;
   classRevalidationNotice: string;
+  raceRevalidationNotice: string;
   portraitPreview: string;
   onPortraitChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onPortraitFileDrop?: (file: File) => void;
@@ -176,12 +179,16 @@ export function GrimoireModal({
   creatorCodeSuccess,
   onJoinCampaignByCode,
   classesParaCriacao,
+  racasParaCriacao,
+  onSelectRace,
   onSelectClass,
   infoClasse,
   liveCharacterStats,
   hpMaxInicial,
   mpMaxInicial,
+  raceHpBonus,
   classHpBonus,
+  raceMpBonus,
   classMpBonus,
   customHpMax,
   setCustomHpMax,
@@ -192,13 +199,13 @@ export function GrimoireModal({
   selectedAbilities,
   onToggleAbility,
   classRevalidationNotice,
+  raceRevalidationNotice,
   portraitPreview,
   onPortraitChange,
   onPortraitFileDrop,
 }: GrimoireModalProps) {
   const reduceMotion = useReducedMotion();
   const [currentSection, setCurrentSection] = useState<ScrollSectionMode>(1);
-  const [sabedoriaLocal, setSabedoriaLocal] = useState<number>(draft.sabedoria ?? 10);
   const [isDraggingToken, setIsDraggingToken] = useState(false);
   const [isRollingUp, setIsRollingUp] = useState(false);
   const [stepGateError, setStepGateError] = useState("");
@@ -236,9 +243,13 @@ export function GrimoireModal({
   const hpBarPercent = Math.max(8, Math.min(100, Math.round((currentHpValue / 300) * 100)));
   const mpBarPercent = Math.max(8, Math.min(100, Math.round((currentMpValue / 300) * 100)));
 
-  const raceBonusDescription = draft.raca
-    ? RACE_BONUSES[draft.raca]?.descricao ?? "Linhagem ancestral de Elementum."
-    : "Selecione uma raça para inspecionar sua herança ancestral.";
+  const selectedRace = racasParaCriacao.find((race) => race.nome === draft.raca);
+  const raceBonusDescription = selectedRace
+    ? [
+        selectedRace.descricao,
+        ...selectedRace.tracos.map((trait) => `${trait.nome}: ${trait.descricao}`),
+      ].filter(Boolean).join(" · ") || "Nenhum traço descrito."
+    : "Selecione uma raça disponível para inspecionar seus bônus.";
 
   const classBonusDescription = draft.classe
     ? CLASS_BONUSES[draft.classe]?.descricao ??
@@ -319,7 +330,11 @@ export function GrimoireModal({
       ? "Selecione uma campanha"
       : campaignRulesState.status === "loading"
         ? "Carregando regras..."
-        : "Salvar personagem";
+        : campaignRulesState.status === "error"
+          ? "Regras indisponíveis"
+          : !draft.raca || !draft.classe
+            ? "Selecione raça e classe"
+            : "Salvar personagem";
 
   const isSectionVisible = (sec: 1 | 2 | 3) =>
     currentSection === "all" || currentSection === sec;
@@ -624,12 +639,21 @@ export function GrimoireModal({
                           id="grimoire-raca-select"
                           aria-label="Raça"
                           value={draft.raca}
-                          onChange={(e) => updateDraft("raca", e.target.value)}
+                          onChange={(e) => onSelectRace(e.target.value)}
+                          disabled={!selectedCampaignId || !campaignRulesReady}
                         >
-                          <option value="">Selecione...</option>
-                          {RACAS.map((raca) => (
-                            <option key={raca} value={raca}>
-                              {raca}
+                          <option value="">
+                            {!selectedCampaignId
+                              ? "Vincule uma campanha primeiro..."
+                              : campaignRulesState.status === "loading"
+                                ? "Carregando raças liberadas..."
+                                : racasParaCriacao.length === 0
+                                  ? "Nenhuma raça liberada pelo Mestre"
+                                  : "Selecione..."}
+                          </option>
+                          {racasParaCriacao.map((race) => (
+                            <option key={race.id} value={race.nome}>
+                              {race.nome}
                             </option>
                           ))}
                         </select>
@@ -654,6 +678,7 @@ export function GrimoireModal({
                           aria-label="Classe"
                           value={draft.classe}
                           onChange={(e) => onSelectClass(e.target.value)}
+                          disabled={!selectedCampaignId || !campaignRulesReady}
                         >
                           <option value="">
                             {!selectedCampaignId
@@ -678,6 +703,12 @@ export function GrimoireModal({
                         )}
                       </div>
                     </div>
+
+                    {raceRevalidationNotice && (
+                      <p className="creator-revalidation-alert" role="status">
+                        {raceRevalidationNotice}
+                      </p>
+                    )}
 
                     <div className="field field-wide">
                       <span className="nordic-field-label">Sobre a classe</span>
@@ -979,61 +1010,6 @@ export function GrimoireModal({
                       );
                     })}
 
-                    {/* Sabedoria */}
-                    <div className="nordic-attr-cell">
-                      <div className="nordic-attr-badge">
-                        <span className="nordic-attr-abbr">SAB</span>
-                        <span className="nordic-attr-mod">
-                          {formatarModificador(modificador(sabedoriaLocal))}
-                        </span>
-                      </div>
-
-                      <div className="nordic-attr-body">
-                        <label htmlFor="attr-sabedoria" className="nordic-attr-title">
-                          <span>Sabedoria</span>
-                        </label>
-
-                        <div className="nordic-stepper-box">
-                          <button
-                            type="button"
-                            className="nordic-stepper-btn"
-                            aria-label="Diminuir Sabedoria"
-                            onClick={() =>
-                              setSabedoriaLocal((val) => Math.max(1, val - 1))
-                            }
-                          >
-                            −
-                          </button>
-                          <input
-                            id="attr-sabedoria"
-                            aria-label="Sabedoria"
-                            type="number"
-                            min={1}
-                            max={20}
-                            value={sabedoriaLocal}
-                            onChange={(event) =>
-                              setSabedoriaLocal(
-                                Math.max(1, Math.min(20, Number(event.target.value) || 10)),
-                              )
-                            }
-                          />
-                          <button
-                            type="button"
-                            className="nordic-stepper-btn"
-                            aria-label="Aumentar Sabedoria"
-                            onClick={() =>
-                              setSabedoriaLocal((val) => Math.min(20, val + 1))
-                            }
-                          >
-                            +
-                          </button>
-                        </div>
-
-                        <small className="nordic-attr-meta">
-                          Total: <strong>{sabedoriaLocal}</strong> · Percepção e Espírito
-                        </small>
-                      </div>
-                    </div>
                   </div>
                 </div>
 
@@ -1043,7 +1019,7 @@ export function GrimoireModal({
                     <span className="nordic-card-tag">Reservas de Batalha</span>
                     <h3>4. Vitalidade e Mana</h3>
                     <p className="nordic-card-hint">
-                      Valores padrão de 200 PV / 200 PM ajustados pela classe. Você pode personalizá-los livremente.
+                      O valor inicial soma as contribuições da raça e da classe. Você pode ajustar os máximos manualmente.
                     </p>
                   </div>
 
@@ -1102,10 +1078,7 @@ export function GrimoireModal({
                       </div>
 
                       <p className="creator-vital-breakdown">
-                        Base: 200 PV{" "}
-                        {classHpBonus !== 0
-                          ? `· Ajuste da Classe: ${classHpBonus > 0 ? `+${classHpBonus}` : classHpBonus}`
-                          : "· Sem bônus de classe"}
+                        Raça: {raceHpBonus} PV · Classe: {classHpBonus} PV
                       </p>
                     </div>
 
@@ -1163,10 +1136,7 @@ export function GrimoireModal({
                       </div>
 
                       <p className="creator-vital-breakdown">
-                        Base: 200 PM{" "}
-                        {classMpBonus !== 0
-                          ? `· Ajuste da Classe: ${classMpBonus > 0 ? `+${classMpBonus}` : classMpBonus}`
-                          : "· Sem bônus de classe"}
+                        Raça: {raceMpBonus} PM · Classe: {classMpBonus} PM
                       </p>
                     </div>
                   </div>
@@ -1373,7 +1343,13 @@ export function GrimoireModal({
                       type="submit"
                       className="btn-primary nordic-submit-btn"
                       aria-label={submitButtonLabel}
-                      disabled={saving || !selectedCampaignId || !campaignRulesReady}
+                      disabled={
+                        saving
+                        || !selectedCampaignId
+                        || !campaignRulesReady
+                        || !draft.raca
+                        || !draft.classe
+                      }
                     >
                       <span className="nordic-submit-icon" aria-hidden="true">
                         ᛉ

@@ -41,7 +41,7 @@ function mensagemDeErro(error: unknown, padrao: string) {
   return error instanceof Error && error.message ? error.message : padrao;
 }
 
-export default function RaceCatalog() {
+export default function RaceCatalog({ embedded = false }: { embedded?: boolean }) {
   const [racas, setRacas] = useState<RaceDefinition[]>([]);
   const [snapshot, setSnapshot] = useState("[]");
   const [nomeNovaRaca, setNomeNovaRaca] = useState("");
@@ -244,13 +244,17 @@ export default function RaceCatalog() {
   }
 
   if (carregando) {
-    return <main className="class-catalog-page"><p>Carregando raças...</p></main>;
+    return (
+      <div className={embedded ? "race-catalog-embedded" : "class-catalog-page"}>
+        <p>Carregando raças...</p>
+      </div>
+    );
   }
 
   const totalTracos = racas.reduce((soma, raca) => soma + raca.tracos.length, 0);
 
   return (
-    <main className="class-catalog-page">
+    <section className={embedded ? "race-catalog-embedded" : "class-catalog-page"}>
       <header className="class-catalog-header">
         <span className="class-catalog-kicker">Regras compartilhadas</span>
         <h1>Raças e traços raciais</h1>
@@ -401,7 +405,7 @@ export default function RaceCatalog() {
           </button>
         </p>
       )}
-    </main>
+    </section>
   );
 }
 

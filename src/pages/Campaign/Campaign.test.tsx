@@ -11,7 +11,9 @@ import {
   listarRecompensasCampanha,
   excluirCampanha,
   getCampaignAccess,
+  getRacasCampanha,
   salvarBonusClassesCampanha,
+  salvarRacasCampanha,
 } from "../../services/api";
 import {
   makeCampaignAccessFixture,
@@ -46,11 +48,23 @@ vi.mock("../../services/api", () => ({
     pericias: [],
     habilidades: [],
   }]),
+  getCatalogoGlobalRacas: vi.fn().mockResolvedValue([{
+    id: "humano",
+    nome: "Humano",
+    aliases: [],
+    descricao: "",
+    atributoBonus: { forca: 1, destreza: 1, constituicao: 1, inteligencia: 1, carisma: 1 },
+    hpBonus: 0,
+    mpBonus: 0,
+    tracos: [],
+  }]),
+  getRacasCampanha: vi.fn().mockResolvedValue({ overrides: {}, exclusivas: [] }),
   getCampaignAccess: vi.fn().mockResolvedValue({ isMaster: true, startingGold: 0 }),
   getCampaignResourceMaximums: vi.fn().mockResolvedValue([]),
   getCharacters: vi.fn().mockResolvedValue([]),
   getEquippedAttributeBonusesByCharacter: vi.fn().mockResolvedValue({}),
   salvarBonusClassesCampanha: vi.fn().mockImplementation(async (_id, bonuses) => bonuses),
+  salvarRacasCampanha: vi.fn().mockImplementation(async (_id, config) => config),
   listarMinhasCampanhas: vi.fn().mockResolvedValue([{
     id: "campaign-1",
     nome: "Aventura de Teste",
@@ -147,6 +161,40 @@ describe("exclusão da campanha", () => {
       vi.clearAllMocks();
       vi.mocked(getCampaignAccess).mockResolvedValue(makeCampaignAccessFixture());
       vi.mocked(salvarBonusClassesCampanha).mockImplementation(async (_id, bonuses) => bonuses);
+    });
+
+    it("integra a disponibilidade de raças na seção existente de regras da campanha", async () => {
+      renderCampaign();
+      await abrirSecao("secao-regras");
+
+      const humanRow = await screen.findByRole("row", { name: /Humano/ });
+      fireEvent.click(within(humanRow).getByRole("button", { name: "Bloquear" }));
+      fireEvent.click(screen.getByRole("button", { name: "Salvar raças" }));
+
+      await waitFor(() => {
+        expect(salvarRacasCampanha).toHaveBeenCalledWith(
+          "campaign-1",
+          expect.objectContaining({
+            overrides: { humano: { bloqueada: true } },
+            exclusivas: [],
+          }),
+        );
+      });
+      expect(await screen.findByRole("status")).toHaveTextContent("Raças da campanha salvas.");
+    });
+
+    it("não habilita a gravação de raças quando a configuração do backend não pode ser lida", async () => {
+      vi.mocked(getRacasCampanha).mockRejectedValueOnce(
+        new Error("A configuração de raças não está disponível."),
+      );
+      renderCampaign();
+      await abrirSecao("secao-regras");
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "A configuração de raças não está disponível.",
+      );
+      expect(screen.getByRole("button", { name: "Salvar raças" })).toBeDisabled();
+      expect(salvarRacasCampanha).not.toHaveBeenCalled();
     });
 
     it("permite ao mestre configurar os cinco atributos do sistema", async () => {

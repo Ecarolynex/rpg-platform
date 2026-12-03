@@ -19,6 +19,7 @@ import {
   type ClassSkillDefinition,
   type ClassSpellDefinition,
 } from "../../data/personaRules";
+import RaceCatalog from "./RaceCatalog";
 import "./ClassCatalog.css";
 
 function criarId(prefixo: string) {
@@ -46,6 +47,7 @@ function mensagemDeErro(error: unknown, padrao: string) {
 }
 
 export default function ClassCatalog() {
+  const [abaAtiva, setAbaAtiva] = useState<"classes" | "racas">("classes");
   const [classes, setClasses] = useState<ClassDefinition[]>([]);
   const [snapshot, setSnapshot] = useState("[]");
   const [nomeNovaClasse, setNomeNovaClasse] = useState("");
@@ -322,6 +324,37 @@ export default function ClassCatalog() {
         </dl>
       </header>
 
+      <nav className="class-catalog-tabs" role="tablist" aria-label="Catálogos de regras">
+        <button
+          id="class-catalog-tab-classes"
+          type="button"
+          role="tab"
+          aria-selected={abaAtiva === "classes"}
+          aria-controls="class-catalog-panel-classes"
+          className={abaAtiva === "classes" ? "is-active" : ""}
+          onClick={() => setAbaAtiva("classes")}
+        >
+          Classes e habilidades
+        </button>
+        <button
+          id="class-catalog-tab-racas"
+          type="button"
+          role="tab"
+          aria-selected={abaAtiva === "racas"}
+          aria-controls="class-catalog-panel-racas"
+          className={abaAtiva === "racas" ? "is-active" : ""}
+          onClick={() => setAbaAtiva("racas")}
+        >
+          Raças
+        </button>
+      </nav>
+
+      <div
+        id="class-catalog-panel-classes"
+        role="tabpanel"
+        aria-labelledby="class-catalog-tab-classes"
+        hidden={abaAtiva !== "classes"}
+      >
       <div className="class-catalog-actionbar">
         <div className="class-catalog-state">
           {podeAdministrar && (
@@ -459,6 +492,16 @@ export default function ClassCatalog() {
           </button>
         </p>
       )}
+      </div>
+
+      <div
+        id="class-catalog-panel-racas"
+        role="tabpanel"
+        aria-labelledby="class-catalog-tab-racas"
+        hidden={abaAtiva !== "racas"}
+      >
+        <RaceCatalog embedded />
+      </div>
     </main>
   );
 }

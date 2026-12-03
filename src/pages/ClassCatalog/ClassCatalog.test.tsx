@@ -1,15 +1,21 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
+  canManageGlobalRaceCatalog,
   canManageGlobalClassCatalog,
+  getCatalogoGlobalRacas,
   getCatalogoGlobalClasses,
+  salvarCatalogoGlobalRacas,
   salvarCatalogoGlobalClasses,
 } from "../../services/api";
 import ClassCatalog from "./ClassCatalog";
 
 vi.mock("../../services/api", () => ({
+  canManageGlobalRaceCatalog: vi.fn(),
   canManageGlobalClassCatalog: vi.fn(),
+  getCatalogoGlobalRacas: vi.fn(),
   getCatalogoGlobalClasses: vi.fn(),
+  salvarCatalogoGlobalRacas: vi.fn(),
   salvarCatalogoGlobalClasses: vi.fn(),
 }));
 
@@ -32,12 +38,32 @@ const warrior = {
   magias: [],
 };
 
+const human = {
+  id: "humano",
+  nome: "Humano",
+  aliases: [],
+  descricao: "Versátil.",
+  atributoBonus: {
+    forca: 1,
+    destreza: 1,
+    constituicao: 1,
+    inteligencia: 1,
+    carisma: 1,
+  },
+  hpBonus: 0,
+  mpBonus: 0,
+  tracos: [],
+};
+
 describe("catálogo global de classes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getCatalogoGlobalClasses).mockResolvedValue([warrior]);
     vi.mocked(canManageGlobalClassCatalog).mockResolvedValue(true);
     vi.mocked(salvarCatalogoGlobalClasses).mockImplementation(async (catalogo) => catalogo);
+    vi.mocked(getCatalogoGlobalRacas).mockResolvedValue([human]);
+    vi.mocked(canManageGlobalRaceCatalog).mockResolvedValue(true);
+    vi.mocked(salvarCatalogoGlobalRacas).mockImplementation(async (catalogo) => catalogo);
   });
 
   it("edita bônus e adiciona habilidades com nível de desbloqueio", async () => {
@@ -89,5 +115,22 @@ describe("catálogo global de classes", () => {
     expect(screen.getByRole("spinbutton", { name: "Guerreiro - Força" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Salvar catálogo" })).toBeDisabled();
     expect(screen.queryByRole("textbox", { name: "Nova classe" })).not.toBeInTheDocument();
+  });
+
+  it("preserva os rascunhos de classes e raças ao alternar as abas internas", async () => {
+    render(<ClassCatalog />);
+
+    const strength = await screen.findByRole("spinbutton", { name: "Guerreiro - Força" });
+    fireEvent.change(strength, { target: { value: "4" } });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Raças" }));
+    fireEvent.change(await screen.findByRole("spinbutton", { name: "Humano - Força" }), {
+      target: { value: "3" },
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Classes e habilidades" }));
+    expect(screen.getByRole("spinbutton", { name: "Guerreiro - Força" })).toHaveValue(4);
+    fireEvent.click(screen.getByRole("tab", { name: "Raças" }));
+    expect(screen.getByRole("spinbutton", { name: "Humano - Força" })).toHaveValue(3);
   });
 });

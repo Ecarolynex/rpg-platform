@@ -4,6 +4,8 @@ import {
   creditarOuroCampanha,
   creditarExperienciaCampanha,
   entregarItemCampanha,
+  getCatalogoGlobalRacas,
+  getRacasCampanha,
   listarCatalogoItens,
   listarRecompensasCampanha,
   excluirCampanha,
@@ -30,8 +32,15 @@ import {
   type BaseAttributeKey,
   type CampaignClassBonuses,
 } from "../../data/personaRules";
+import {
+  DEFAULT_RACE_CATALOG,
+  EMPTY_CAMPAIGN_RACE_CONFIG,
+  type CampaignRaceConfig,
+  type RaceDefinition,
+} from "../../data/raceCatalog";
 import { CharacterCard } from "../../components/character/CharacterCard";
 import { StatBar } from "../../components/ui/StatBar";
+import CampaignRaces from "./CampaignRaces";
 import "./Campaign.css";
 import "./Campaign.icons.css";
 import "./Campaign.polish.css";
@@ -212,6 +221,10 @@ export default function Campaign() {
   const [salvandoBonusClasses, setSalvandoBonusClasses] = useState(false);
   const [bonusClassesMensagem, setBonusClassesMensagem] = useState("");
   const [catalogoClasses, setCatalogoClasses] = useState<ClassDefinition[]>([]);
+  const [catalogoRacas, setCatalogoRacas] = useState<RaceDefinition[]>(DEFAULT_RACE_CATALOG);
+  const [configRacas, setConfigRacas] = useState<CampaignRaceConfig>(EMPTY_CAMPAIGN_RACE_CONFIG);
+  const [erroCargaRacas, setErroCargaRacas] = useState("Carregando configuração de raças...");
+  const [falhaCargaRacas, setFalhaCargaRacas] = useState(true);
   const [conteudosClasses, setConteudosClasses] = useState<CampaignClassContent[]>([]);
   const [bonusEquipamentos, setBonusEquipamentos] = useState<Record<string, Partial<Record<BaseAttributeKey, number>>>>({});
   const [erroBonusEquipamentos, setErroBonusEquipamentos] = useState("");
@@ -347,6 +360,8 @@ export default function Campaign() {
     if (!id) return;
 
     async function carregar(campanhaId: string) {
+      setFalhaCargaRacas(true);
+      setErroCargaRacas("Carregando configuração de raças...");
       try {
         const [campanhas, acesso, daCampanha, meus, catalogo, conteudos] = await Promise.all([
           listarMinhasCampanhas(),
@@ -356,6 +371,28 @@ export default function Campaign() {
           getCatalogoGlobalClasses(),
           listarConteudosClasseCampanha(campanhaId),
         ]);
+        const [catalogoRacasResult, configRacasResult] = await Promise.allSettled([
+          getCatalogoGlobalRacas(),
+          getRacasCampanha(campanhaId),
+        ]);
+        if (catalogoRacasResult.status === "fulfilled") {
+          setCatalogoRacas(catalogoRacasResult.value);
+        }
+        if (configRacasResult.status === "fulfilled") {
+          setConfigRacas(configRacasResult.value);
+        }
+        const erroRacas = [
+          catalogoRacasResult.status === "rejected" ? catalogoRacasResult.reason : null,
+          configRacasResult.status === "rejected" ? configRacasResult.reason : null,
+        ].find(Boolean);
+        setFalhaCargaRacas(Boolean(erroRacas));
+        setErroCargaRacas(
+          erroRacas instanceof Error
+            ? erroRacas.message
+            : erroRacas
+              ? "Não foi possível carregar o catálogo ou as regras de raças."
+              : "",
+        );
 
         const meusIds = new Set(meus.map((personagem) => personagem.id));
         const livres = meus.filter((personagem) => personagem.campanhaId === null);
@@ -1356,6 +1393,27 @@ export default function Campaign() {
           </div>
         </div>
 
+        <div className="campaign-race-settings">
+          <div className="campaign-class-bonuses-heading">
+            <div>
+              <h3>Raças disponíveis nesta campanha</h3>
+              <p>
+                Ajuste os bônus e a disponibilidade das raças para novos personagens.
+                As fichas existentes não são alteradas por bloqueios.
+              </p>
+            </div>
+          </div>
+          <CampaignRaces
+            campanhaId={id ?? ""}
+            isMaster={isMaster}
+            catalogo={catalogoRacas}
+            config={configRacas}
+            falhaCarga={falhaCargaRacas}
+            erroCarga={erroCargaRacas}
+            onSaved={setConfigRacas}
+          />
+        </div>
+
         {isMaster && (
           <form
             className="campaign-class-bonuses"
@@ -1365,8 +1423,8 @@ export default function Campaign() {
               <div>
                 <h3>Bônus de classe desta campanha</h3>
                 <p>
-                  Defina bônus dos atributos disponíveis, vida e mana. Estes
-                  valores substituem os padrões e são usados na criação
+                  Defina bônus dos atributos disponíveis e os valores de VIDA e MANA.
+                  Estes valores substituem os padrões e são usados na criação
                   de personagens vinculados a esta campanha.
                 </p>
               </div>
@@ -1406,7 +1464,7 @@ export default function Campaign() {
                       </label>
                     ))}
                     <label>
-                      <span>Vida (PV)</span>
+                      <span>Valor de VIDA (PV)</span>
                       <input
                         type="number"
                         step="1"
@@ -1423,7 +1481,7 @@ export default function Campaign() {
                       />
                     </label>
                     <label>
-                      <span>Mana (PM)</span>
+                      <span>Valor de MANA (PM)</span>
                       <input
                         type="number"
                         step="1"

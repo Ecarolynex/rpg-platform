@@ -79,6 +79,49 @@
 
 /* ---------- Cabeçalho ---------- */
 
+.class-catalog-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 5px;
+  border: 1px solid rgba(201, 162, 39, 0.25);
+  background: rgba(17, 14, 10, 0.86);
+}
+
+.class-catalog-tabs button {
+  min-height: 40px;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--cc-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.class-catalog-tabs button:hover,
+.class-catalog-tabs button.is-active {
+  border-color: var(--cc-gold-line);
+  background: rgba(92, 70, 27, 0.3);
+  color: var(--cc-gold);
+}
+
+.class-catalog-tabs button:focus-visible {
+  outline: 2px solid var(--cc-emerald);
+  outline-offset: 2px;
+}
+
+.race-catalog-embedded {
+  display: grid;
+  gap: 0;
+  padding-bottom: 24px;
+}
+
+.race-catalog-embedded > * {
+  position: relative;
+  z-index: 1;
+}
+
 .class-catalog-header {
   margin-bottom: 18px;
   padding: 24px;

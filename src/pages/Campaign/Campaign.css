@@ -1356,6 +1356,17 @@
   background: rgba(6, 14, 12, 0.55);
 }
 
+.campaign-race-settings {
+  margin: 16px 0 6px;
+  padding: 16px;
+  border: 1px solid rgba(199, 166, 108, 0.3);
+  background: rgba(6, 14, 12, 0.55);
+}
+
+.campaign-race-settings .campaign-class-bonuses-heading {
+  margin-bottom: 12px;
+}
+
 .campaign-class-bonuses-heading {
   display: flex;
   align-items: flex-start;

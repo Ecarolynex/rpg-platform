@@ -8,7 +8,6 @@ import {
   getCampaignClassBonuses,
   getInventory,
   getCharacterResourceMaximums,
-  reconciliarLimitesRecursosPersonagem,
   getCharacterAccess,
   getCharacterById,
   listarConteudosClasseCampanha,
@@ -708,7 +707,10 @@ export default function CharacterSheet() {
     equippedItemBonuses: inventoryBonuses,
   });
   const resourceSyncKey = `${currentRulesKey}:${statsForReconciliation.hpMax}:${statsForReconciliation.mpMax}`;
-  const resourceSyncReady = !acesso.canEdit || resourceMaxima?.key === resourceSyncKey;
+  const hasRuleSnapshot = character?.ruleSnapshot?.version === 1;
+  const resourceSyncReady = !acesso.canEdit
+    || hasRuleSnapshot
+    || resourceMaxima?.key === resourceSyncKey;
 
   useEffect(() => {
     if (!character || loadedRulesKey !== currentRulesKey) return;
@@ -720,14 +722,19 @@ export default function CharacterSheet() {
     };
     const derived = calculateDerivedCharacterStats(character, context);
     const requestKey = `${currentRulesKey}:${derived.hpMax}:${derived.mpMax}`;
+    if (character.ruleSnapshot?.version === 1) {
+      setResourceMaxima({
+        key: requestKey,
+        hpMax: character.hp.max,
+        mpMax: character.mp.max,
+      });
+      return;
+    }
     if (syncingRulesKey.current === requestKey) return;
     syncingRulesKey.current = requestKey;
     setResourceSyncError(null);
 
-    const synchronize = acesso.canEdit
-      ? reconciliarLimitesRecursosPersonagem(character.id)
-      : getCharacterResourceMaximums(character.id);
-    void synchronize
+    void getCharacterResourceMaximums(character.id)
       .then((result) => {
         if (syncingRulesKey.current !== requestKey) return;
         setResourceMaxima({ key: requestKey, hpMax: result.hp_max, mpMax: result.mp_max });

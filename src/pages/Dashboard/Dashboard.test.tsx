@@ -7,6 +7,8 @@ const api = vi.hoisted(() => ({
   buscarCampanhaPorCodigo: vi.fn(),
   criarPersonagem: vi.fn(),
   getCatalogoGlobalClasses: vi.fn(),
+  getCatalogoGlobalRacas: vi.fn(),
+  getRacasCampanha: vi.fn(),
   enviarRetrato: vi.fn(),
   entrarNaCampanha: vi.fn(),
   excluirPersonagem: vi.fn(),
@@ -89,10 +91,33 @@ const classCatalog = [
   },
 ];
 
-function bonusesWithHp(hpBonus: number) {
+const raceCatalog = [
+  {
+    id: "humano",
+    nome: "Humano",
+    aliases: [],
+    descricao: "Versátil.",
+    atributoBonus: { forca: 2, destreza: 0, constituicao: 0, inteligencia: 0, carisma: 0 },
+    hpBonus: 15,
+    mpBonus: 5,
+    tracos: [],
+  },
+  {
+    id: "anao",
+    nome: "Anão",
+    aliases: [],
+    descricao: "Resistente.",
+    atributoBonus: { forca: 0, destreza: 0, constituicao: 2, inteligencia: 0, carisma: 0 },
+    hpBonus: 8,
+    mpBonus: 3,
+    tracos: [],
+  },
+];
+
+function bonusesWithHp(hpBonus: number, forceBonus = 0) {
   return {
     Guerreiro: {
-      atributoBonus: { forca: 0, destreza: 0, constituicao: 0, inteligencia: 0, carisma: 0 },
+      atributoBonus: { forca: forceBonus, destreza: 0, constituicao: 0, inteligencia: 0, carisma: 0 },
       hpBonus,
       mpBonus: 0,
     },
@@ -128,6 +153,8 @@ describe("Dashboard", () => {
     api.getCharacters.mockResolvedValue([]);
     api.listarMinhasCampanhas.mockResolvedValue(campaigns);
     api.getCatalogoGlobalClasses.mockResolvedValue(classCatalog);
+    api.getCatalogoGlobalRacas.mockResolvedValue(raceCatalog);
+    api.getRacasCampanha.mockResolvedValue({ overrides: {}, exclusivas: [] });
     api.listarConteudosClasseCampanha.mockResolvedValue([]);
     api.getCampaignClassBonuses.mockResolvedValue(bonusesWithHp(10));
     api.getEquippedAttributeBonusesByCharacter.mockResolvedValue({});
@@ -181,10 +208,10 @@ describe("Dashboard", () => {
     expect(screen.getByRole("button", { name: "Carregando regras..." })).toBeDisabled();
 
     await act(async () => {
-      rulesB.resolve(bonusesWithHp(12));
+      rulesB.resolve(bonusesWithHp(12, 3));
       await rulesB.promise;
     });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar personagem" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByLabelText("Raça")).toBeEnabled());
 
     await act(async () => {
       rulesA.resolve(bonusesWithHp(80));
@@ -194,7 +221,10 @@ describe("Dashboard", () => {
     fireEvent.change(screen.getByLabelText("Nome do personagem"), {
       target: { value: "Bram da Campanha B" },
     });
+    fireEvent.change(screen.getByLabelText("Raça"), { target: { value: "Humano" } });
     fireEvent.change(screen.getByLabelText("Classe"), { target: { value: "Guerreiro" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar personagem" })).toBeEnabled());
+    expect(screen.getAllByText(/Total:/)[0]).toHaveTextContent("Total: 15 (+5 bônus)");
     fireEvent.submit(screen.getByLabelText("Nome do personagem").closest("form")!);
 
     await waitFor(() => expect(api.criarPersonagem).toHaveBeenCalledOnce());
@@ -202,7 +232,23 @@ describe("Dashboard", () => {
       "campaign-b",
       expect.objectContaining({
         nome: "Bram da Campanha B",
-        hp: { atual: 212, max: 212 },
+        raca: "Humano",
+        attributes: expect.objectContaining({ forca: 10 }),
+        hp: { atual: 27, max: 27 },
+        mp: { atual: 5, max: 5 },
+        ruleSnapshot: expect.objectContaining({
+          version: 1,
+          racaId: "humano",
+          classeId: "guerreiro",
+          attributeBonuses: {
+            raca: { forca: 2, destreza: 0, constituicao: 0, inteligencia: 0, carisma: 0 },
+            classe: { forca: 3, destreza: 0, constituicao: 0, inteligencia: 0, carisma: 0 },
+          },
+          resources: {
+            hp: { raca: 15, classe: 12, max: 27 },
+            mp: { raca: 5, classe: 0, max: 5 },
+          },
+        }),
       }),
     );
   });
@@ -220,12 +266,12 @@ describe("Dashboard", () => {
     });
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Falha simulada ao carregar regras");
-    expect(screen.getByRole("button", { name: "Salvar personagem" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Regras indisponíveis" })).toBeDisabled();
     fireEvent.submit(screen.getByLabelText("Nome do personagem").closest("form")!);
     expect(api.criarPersonagem).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Tentar carregar novamente" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar personagem" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByLabelText("Raça")).toBeEnabled());
   });
 
   it("impede salvar o personagem sem selecionar uma campanha válida", async () => {
@@ -240,6 +286,25 @@ describe("Dashboard", () => {
     expect(api.criarPersonagem).not.toHaveBeenCalled();
   });
 
+  it("não oferece raças bloqueadas pelo Mestre na campanha", async () => {
+    api.getRacasCampanha.mockResolvedValueOnce({
+      overrides: { humano: { bloqueada: true } },
+      exclusivas: [],
+    });
+
+    renderDashboard();
+    fireEvent.click(screen.getByRole("button", { name: /\+ novo personagem/i }));
+    await screen.findByRole("option", { name: "Campanha A" });
+    fireEvent.change(screen.getByLabelText("Vincular a uma campanha (opcional)"), {
+      target: { value: "campaign-a" },
+    });
+    await waitFor(() => expect(screen.getByLabelText("Raça")).toBeEnabled());
+
+    const raceSelect = screen.getByLabelText("Raça") as HTMLSelectElement;
+    expect(Array.from(raceSelect.options).map((option) => option.value).filter(Boolean))
+      .toEqual(["Anão"]);
+  });
+
   it("permite escolher habilidades iniciais da classe e calcula a prévia de Vitalidade e Mana", async () => {
     renderDashboard();
     fireEvent.click(screen.getByRole("button", { name: /\+ novo personagem/i }));
@@ -247,10 +312,13 @@ describe("Dashboard", () => {
     fireEvent.change(screen.getByLabelText("Vincular a uma campanha (opcional)"), {
       target: { value: "campaign-a" },
     });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar personagem" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByLabelText("Raça")).toBeEnabled());
+    fireEvent.change(screen.getByLabelText("Raça"), { target: { value: "Humano" } });
+    await waitFor(() => expect(screen.getByLabelText("Classe")).toBeEnabled());
 
     fireEvent.change(screen.getByLabelText("Nome do personagem"), { target: { value: "Thorin" } });
     fireEvent.change(screen.getByLabelText("Classe"), { target: { value: "Guerreiro" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar personagem" })).toBeEnabled());
 
     // Habilidade inicial Golpe Poderoso disponível para escolha
     const golpeCheckbox = await screen.findByRole("checkbox", { name: /golpe poderoso/i });
@@ -289,7 +357,9 @@ describe("Dashboard", () => {
     fireEvent.change(screen.getByLabelText("Vincular a uma campanha (opcional)"), {
       target: { value: "campaign-a" },
     });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar personagem" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByLabelText("Raça")).toBeEnabled());
+    fireEvent.change(screen.getByLabelText("Raça"), { target: { value: "Humano" } });
+    await waitFor(() => expect(screen.getByLabelText("Classe")).toBeEnabled());
 
     fireEvent.change(screen.getByLabelText("Classe"), { target: { value: "Guerreiro" } });
     const golpeCheckbox = await screen.findByRole("checkbox", { name: /golpe poderoso/i });
@@ -354,9 +424,12 @@ describe("Dashboard", () => {
     fireEvent.change(screen.getByLabelText("Vincular a uma campanha (opcional)"), {
       target: { value: "campaign-a" },
     });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar personagem" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByLabelText("Raça")).toBeEnabled());
+    fireEvent.change(screen.getByLabelText("Raça"), { target: { value: "Humano" } });
+    await waitFor(() => expect(screen.getByLabelText("Classe")).toBeEnabled());
 
     fireEvent.change(screen.getByLabelText("Nome do personagem"), { target: { value: "Custom Hero" } });
+    fireEvent.change(screen.getByLabelText("Classe"), { target: { value: "Guerreiro" } });
 
     // Modifica manualmente os valores máximos de Vida e Mana
     const hpInput = screen.getByLabelText("Pontos de Vida (PV Máximo)");
@@ -485,7 +558,7 @@ describe("Dashboard", () => {
     fireEvent.change(screen.getByLabelText("Vincular a uma campanha (opcional)"), {
       target: { value: "campaign-a" },
     });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar personagem" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByLabelText("Classe")).toBeEnabled());
 
     // Apenas a classe liberada pelo Mestre ("Alquimista") deve aparecer
     const availableClassNames = Array.from(classSelect.options)

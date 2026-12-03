@@ -124,6 +124,54 @@ describe("CharacterSheet", () => {
     }
   });
 
+  it("usa os máximos salvos no snapshot e não reconcilia a ficha com o catálogo atual", async () => {
+    const character = makeCharacter();
+    character.hp = { atual: 30, max: 30 };
+    character.mp = { atual: 8, max: 8 };
+    character.ruleSnapshot = {
+      version: 1,
+      racaId: "humano",
+      classeId: "guerreiro",
+      attributeBonuses: {
+        raca: { ...bonusZero, forca: 1 },
+        classe: { ...bonusZero, forca: 2 },
+      },
+      resources: {
+        hp: { raca: 10, classe: 20, max: 30 },
+        mp: { raca: 5, classe: 3, max: 8 },
+      },
+    };
+    api.getCharacterAccess.mockResolvedValue({ canEdit: true, isMaster: true });
+    api.getCharacterById.mockResolvedValue(character);
+
+    renderSheet();
+    await screen.findByRole("heading", { name: "Bram Ferroz" });
+
+    expect(screen.getByRole("spinbutton", { name: "Vida máximo" })).toHaveValue(30);
+    expect(screen.getByRole("spinbutton", { name: "Mana máximo" })).toHaveValue(8);
+    expect(api.reconciliarLimitesRecursosPersonagem).not.toHaveBeenCalled();
+    expect(api.getCharacterResourceMaximums).not.toHaveBeenCalled();
+  });
+
+  it("consulta os recursos antigos sem gravar uma reconciliação automática", async () => {
+    api.getCharacterAccess.mockResolvedValue({ canEdit: true, isMaster: true });
+    api.getCharacterResourceMaximums.mockResolvedValue(makeAuthoritativeResourcesFixture({
+      dados_version: 1,
+      hp_atual: 10,
+      mp_atual: 10,
+      hp_max: 10,
+      mp_max: 10,
+    }));
+
+    renderSheet();
+    await screen.findByRole("heading", { name: "Bram Ferroz" });
+    await waitFor(() => expect(api.getCharacterResourceMaximums).toHaveBeenCalledWith(characterId));
+
+    expect(api.reconciliarLimitesRecursosPersonagem).not.toHaveBeenCalled();
+    expect(screen.getByRole("spinbutton", { name: "Vida máximo" })).toHaveValue(10);
+    expect(screen.getByRole("spinbutton", { name: "Mana máximo" })).toHaveValue(10);
+  });
+
   it("permite alterar o valor de uma perícia", async () => {
     renderSheet();
     await screen.findByRole("heading", { name: "Bram Ferroz" });

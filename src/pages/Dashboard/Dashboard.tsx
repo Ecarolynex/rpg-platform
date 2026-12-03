@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Attributes, Character, Skill } from "../../types/character";
 import {
@@ -13,6 +13,8 @@ import {
   getCampaignClassBonuses,
   getEquippedAttributeBonusesByCharacter,
   getCampaignResourceMaximums,
+  getCatalogoGlobalRacas,
+  getRacasCampanha,
   listarMinhasCampanhas,
   vincularPersonagem,
   type Campaign,
@@ -37,7 +39,18 @@ import {
   type CampaignClassBonuses,
   type ClassDefinition,
 } from "../../data/personaRules";
-import { calculateDerivedCharacterStats, type CharacterRulesContext } from "../../domain/characterRules";
+import {
+  DEFAULT_RACE_CATALOG,
+  EMPTY_CAMPAIGN_RACE_CONFIG,
+  racasDaCampanha,
+  type CampaignRaceConfig,
+  type RaceDefinition,
+} from "../../data/raceCatalog";
+import {
+  calculateDerivedCharacterStats,
+  createCharacterRulesSnapshot,
+  type CharacterRulesContext,
+} from "../../domain/characterRules";
 import "./Dashboard.css";
 import "./DashboardActions.css";
 import "../../components/character/creator/GrimoireCreator.css";
@@ -57,7 +70,6 @@ const initialDraft: CharacterDraftState = {
   destreza: 10,
   constituicao: 10,
   inteligencia: 10,
-  sabedoria: 10,
   carisma: 10,
 };
 
@@ -153,8 +165,10 @@ export default function Dashboard() {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [classCatalog, setClassCatalog] = useState<ClassDefinition[]>(DEFAULT_CLASS_CATALOG);
+  const [raceCatalog, setRaceCatalog] = useState<RaceDefinition[]>(DEFAULT_RACE_CATALOG);
   const [campaignClassContents, setCampaignClassContents] = useState<CampaignClassContent[]>([]);
   const [campaignBonuses, setCampaignBonuses] = useState<CampaignClassBonuses>({});
+  const [campaignRaceConfig, setCampaignRaceConfig] = useState<CampaignRaceConfig>(EMPTY_CAMPAIGN_RACE_CONFIG);
   const [campaignRuleContexts, setCampaignRuleContexts] = useState<Record<string, CharacterRulesContext>>({});
   const [selectedCampaignId, setSelectedCampaignId] = useState("");
   const [campaignRulesState, setCampaignRulesState] = useState<CampaignRulesState>({
@@ -175,6 +189,7 @@ export default function Dashboard() {
   const [portraitPreview, setPortraitPreview] = useState("");
   const [selectedAbilities, setSelectedAbilities] = useState<string[]>([]);
   const [classRevalidationNotice, setClassRevalidationNotice] = useState("");
+  const [raceRevalidationNotice, setRaceRevalidationNotice] = useState("");
 
   // Código de convite e customização de vitais na criação
   const [creatorJoinCode, setCreatorJoinCode] = useState("");
@@ -274,11 +289,15 @@ export default function Dashboard() {
     void Promise.all([
       listarConteudosClasseCampanha(campaignId),
       getCampaignClassBonuses(campaignId),
+      getCatalogoGlobalRacas(),
+      getRacasCampanha(campaignId),
     ])
-      .then(([contents, bonuses]) => {
+      .then(([contents, bonuses, races, raceConfig]) => {
         if (campaignRulesRequest.current !== requestId) return;
         setCampaignClassContents(contents);
         setCampaignBonuses(bonuses);
+        setRaceCatalog(races);
+        setCampaignRaceConfig(raceConfig);
         setCampaignRulesState({ campaignId, status: "ready" });
       })
       .catch((error: unknown) => {
@@ -287,6 +306,7 @@ export default function Dashboard() {
           ? error.message
           : "Não foi possível carregar as regras da campanha.";
         setCampaignClassContents([]);
+        setCampaignRaceConfig(EMPTY_CAMPAIGN_RACE_CONFIG);
         setCampaignBonuses({});
         setCampaignRulesState({ campaignId, status: "error", message });
       });
@@ -302,38 +322,41 @@ export default function Dashboard() {
     campaignRulesState.campaignId === selectedCampaignId && campaignRulesState.status === "ready"
   );
 
-  const campaignCustomClasses: ClassDefinition[] = campaignClassContents
-    .filter((item) => item.tipo === "CLASSE")
-    .map((item) => ({
-      id: item.classe_id,
-      nome: item.nome,
-      aliases: [],
-      atributoBonus: {
-        forca: item.bonus_atributos.forca ?? 0,
-        destreza: item.bonus_atributos.destreza ?? 0,
-        constituicao: item.bonus_atributos.constituicao ?? 0,
-        inteligencia: item.bonus_atributos.inteligencia ?? 0,
-        carisma: item.bonus_atributos.carisma ?? 0,
-      },
-      hpBonus: item.bonus_hp,
-      mpBonus: item.bonus_mp,
-      pericias: [],
-      habilidades: [],
-      magias: [],
-      usaMagia: false,
-    }));
+  const campaignCustomClasses = useMemo<ClassDefinition[]>(
+    () => campaignClassContents
+      .filter((item) => item.tipo === "CLASSE")
+      .map((item) => ({
+        id: item.classe_id,
+        nome: item.nome,
+        aliases: [],
+        atributoBonus: {
+          forca: item.bonus_atributos.forca ?? 0,
+          destreza: item.bonus_atributos.destreza ?? 0,
+          constituicao: item.bonus_atributos.constituicao ?? 0,
+          inteligencia: item.bonus_atributos.inteligencia ?? 0,
+          carisma: item.bonus_atributos.carisma ?? 0,
+        },
+        hpBonus: item.bonus_hp,
+        mpBonus: item.bonus_mp,
+        pericias: [],
+        habilidades: [],
+        magias: [],
+        usaMagia: false,
+      })),
+    [campaignClassContents],
+  );
   const eligibleCampaigns = campaigns.filter((campaign) => campaign.status === "ATIVA");
   const selectedCampaign =
     campaigns.find((campaign) => campaign.id === selectedCampaignId) ?? null;
 
-  const effectiveCampaignBonuses: CampaignClassBonuses = {
+  const effectiveCampaignBonuses: CampaignClassBonuses = useMemo(() => ({
     ...(selectedCampaign?.bonus_classes &&
     typeof selectedCampaign.bonus_classes === "object" &&
     Object.keys(selectedCampaign.bonus_classes).length > 0
       ? normalizarBonusClassesCampanha(selectedCampaign.bonus_classes, false)
       : {}),
     ...campaignBonuses,
-  };
+  }), [campaignBonuses, selectedCampaign]);
 
   const hasResolvedCampaignRules =
     Boolean(selectedCampaignId) &&
@@ -345,7 +368,7 @@ export default function Dashboard() {
           Object.keys(selectedCampaign.bonus_classes).length > 0,
       ));
 
-  const classesParaCriacao = !hasResolvedCampaignRules
+  const classesParaCriacao = useMemo(() => !hasResolvedCampaignRules
     ? []
     : [
         ...classCatalog,
@@ -358,7 +381,23 @@ export default function Dashboard() {
         ),
       ].filter(
         (classe) => !isClasseBloqueadaNaCampanha(classe, effectiveCampaignBonuses),
-      );
+      ), [
+    hasResolvedCampaignRules,
+    classCatalog,
+    campaignCustomClasses,
+    effectiveCampaignBonuses,
+  ]);
+
+  const racasParaCriacao = useMemo(() => campaignRulesState.campaignId === selectedCampaignId
+    && campaignRulesState.status === "ready"
+    ? racasDaCampanha(raceCatalog, campaignRaceConfig).filter((race) => !race.bloqueada)
+    : [], [
+    campaignRulesState.campaignId,
+    campaignRulesState.status,
+    selectedCampaignId,
+    raceCatalog,
+    campaignRaceConfig,
+  ]);
 
   useEffect(() => {
     if (!hasResolvedCampaignRules || !draft.classe) return;
@@ -372,6 +411,17 @@ export default function Dashboard() {
       );
     }
   }, [hasResolvedCampaignRules, classesParaCriacao, draft.classe, campaignClassContents]);
+
+  useEffect(() => {
+    if (campaignRulesState.status !== "ready" || !draft.raca) return;
+    const disponivel = racasParaCriacao.some((race) => race.nome === draft.raca);
+    if (!disponivel) {
+      setDraft((prev) => ({ ...prev, raca: "" }));
+      setRaceRevalidationNotice(
+        "A raça selecionada anteriormente não está liberada pelo Mestre nesta campanha.",
+      );
+    }
+  }, [campaignRulesState.status, racasParaCriacao, draft.raca]);
 
   const infoClasse = montarInfoClasse(
     draft.classe,
@@ -387,6 +437,7 @@ export default function Dashboard() {
       campaignOverride ?? campaigns.find((item) => item.id === campaignId) ?? null;
     setSelectedCampaignId(campaignId);
     setCampaignClassContents([]);
+    setCampaignRaceConfig(EMPTY_CAMPAIGN_RACE_CONFIG);
     setCampaignBonuses(
       targetCampaign?.bonus_classes &&
         typeof targetCampaign.bonus_classes === "object" &&
@@ -443,6 +494,7 @@ export default function Dashboard() {
     updateDraft("classe", nome);
     setCustomHpMax(null);
     setCustomMpMax(null);
+    setRaceRevalidationNotice("");
     const classe = classesParaCriacao.find((item) => item.nome === nome);
     const novasPericias = createUntrainedSkills(classe, campaignClassContents);
 
@@ -485,6 +537,13 @@ export default function Dashboard() {
     setSelectedAbilities(mantidas);
   }
 
+  function selecionarRaca(nome: string) {
+    updateDraft("raca", nome);
+    setCustomHpMax(null);
+    setCustomMpMax(null);
+    setRaceRevalidationNotice("");
+  }
+
   function toggleAbility(nome: string) {
     setSelectedAbilities((current) =>
       current.includes(nome) ? current.filter((item) => item !== nome) : [...current, nome]
@@ -492,8 +551,9 @@ export default function Dashboard() {
   }
 
   const nivelNum = Math.max(1, Math.min(20, Number(draft.nivel) || 1));
-  const classeAtual = draft.classe || "Aventureiro";
+  const classeAtual = draft.classe;
   const definicaoClasseAtual = classesParaCriacao.find((item) => item.nome === classeAtual);
+  const definicaoRacaAtual = racasParaCriacao.find((item) => item.nome === draft.raca);
   const liveAttributes: Attributes = {
     forca: Number(draft.forca) || 10,
     destreza: Number(draft.destreza) || 10,
@@ -503,7 +563,8 @@ export default function Dashboard() {
   };
   const liveCharacterStats = calculateDerivedCharacterStats(
     {
-      raca: draft.raca || "Humano",
+      raca: draft.raca,
+      racaId: definicaoRacaAtual?.id,
       classe: classeAtual,
       classeId: definicaoClasseAtual?.id,
       filiacao: undefined,
@@ -513,15 +574,20 @@ export default function Dashboard() {
     },
     {
       classCatalog: classesParaCriacao,
-      campaignClassBonuses: selectedCampaignId ? campaignBonuses : undefined,
+      raceCatalog,
+      campaignRaceConfig,
+      campaignClassBonuses: selectedCampaignId ? effectiveCampaignBonuses : undefined,
       campaignClassContents: selectedCampaignId ? campaignClassContents : [],
+      useConfiguredInitialResources: true,
     },
   );
 
-  const classHpBonus = infoClasse?.bonusHp ?? 0;
-  const classMpBonus = infoClasse?.bonusMp ?? 0;
-  const hpMaxInicial = 200 + classHpBonus;
-  const mpMaxInicial = 200 + classMpBonus;
+  const raceHpBonus = liveCharacterStats.breakdown.hp.raca;
+  const classHpBonus = liveCharacterStats.breakdown.hp.classe;
+  const raceMpBonus = liveCharacterStats.breakdown.mp.raca;
+  const classMpBonus = liveCharacterStats.breakdown.mp.classe;
+  const hpMaxInicial = liveCharacterStats.hpMax;
+  const mpMaxInicial = liveCharacterStats.mpMax;
 
   const updateDraft = <K extends keyof CharacterDraftState>(
     field: K,
@@ -582,6 +648,12 @@ export default function Dashboard() {
         : "Aguarde o carregamento das regras da campanha antes de criar o personagem.");
       return;
     }
+    const selectedRace = racasParaCriacao.find((race) => race.nome === draft.raca);
+    const selectedClass = classesParaCriacao.find((classe) => classe.nome === draft.classe);
+    if (!selectedRace || !selectedClass) {
+      setErrorMessage("Selecione uma raça e uma classe disponíveis nesta campanha.");
+      return;
+    }
 
     setSaving(true);
     setErrorMessage("");
@@ -592,10 +664,8 @@ export default function Dashboard() {
         : undefined;
 
       const nivel = Number(draft.nivel) || 1;
-      const classe = draft.classe || "Aventureiro";
-      const definicaoClasse = classesParaCriacao.find(
-        (item) => item.nome === classe,
-      );
+      const classe = selectedClass.nome;
+      const definicaoClasse = selectedClass;
       const attributes: Attributes = {
         forca: Number(draft.forca),
         destreza: Number(draft.destreza),
@@ -619,7 +689,8 @@ export default function Dashboard() {
       const createdCharacter: Character = {
         id: "",
         nome: draft.nome || "Novo personagem",
-        raca: draft.raca || "Humano",
+        raca: selectedRace.nome,
+        racaId: selectedRace.id,
         classe,
         classeId: definicaoClasse?.id,
         nivel,
@@ -647,6 +718,14 @@ export default function Dashboard() {
       const mpFinal = customMpMax !== null ? customMpMax : mpMaxInicial;
       createdCharacter.hp = { atual: hpFinal, max: hpFinal };
       createdCharacter.mp = { atual: mpFinal, max: mpFinal };
+      const ruleSnapshot = createCharacterRulesSnapshot(
+        liveCharacterStats,
+        selectedRace,
+        definicaoClasse,
+      );
+      ruleSnapshot.resources.hp.max = hpFinal;
+      ruleSnapshot.resources.mp.max = mpFinal;
+      createdCharacter.ruleSnapshot = ruleSnapshot;
 
       const savedCharacter = await criarPersonagem(
         selectedCampaignId,
@@ -831,12 +910,16 @@ export default function Dashboard() {
         creatorCodeSuccess={creatorCodeSuccess}
         onJoinCampaignByCode={handleJoinCampaignByCodeInCreator}
         classesParaCriacao={classesParaCriacao}
+        racasParaCriacao={racasParaCriacao}
+        onSelectRace={selecionarRaca}
         onSelectClass={selecionarClasse}
         infoClasse={infoClasse}
         liveCharacterStats={liveCharacterStats}
         hpMaxInicial={hpMaxInicial}
         mpMaxInicial={mpMaxInicial}
+        raceHpBonus={raceHpBonus}
         classHpBonus={classHpBonus}
+        raceMpBonus={raceMpBonus}
         classMpBonus={classMpBonus}
         customHpMax={customHpMax}
         setCustomHpMax={setCustomHpMax}
@@ -847,6 +930,7 @@ export default function Dashboard() {
         selectedAbilities={selectedAbilities}
         onToggleAbility={toggleAbility}
         classRevalidationNotice={classRevalidationNotice}
+        raceRevalidationNotice={raceRevalidationNotice}
         portraitPreview={portraitPreview}
         onPortraitChange={handlePortrait}
         onPortraitFileDrop={(file) => applyPortraitFile(file)}

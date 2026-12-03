@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { ClassDefinition } from "../data/personaRules";
+import type { RaceDefinition } from "../data/raceCatalog";
 import type { Character } from "../types/character";
-import { calculateDerivedCharacterStats } from "./characterRules";
+import {
+  calculateDerivedCharacterStats,
+  createCharacterRulesSnapshot,
+} from "./characterRules";
 
 function character(overrides: Partial<Character> = {}): Character {
   return {
@@ -94,5 +99,57 @@ describe("calculateDerivedCharacterStats", () => {
 
     expect(result.breakdown.equipamento.forca).toBe(2);
     expect(result.attributesFinal.forca).toBe(13); // base 10 + human 1 + supplied gear 2
+  });
+
+  it("soma bônus racial e de classe e congela as regras usadas na criação", () => {
+    const race: RaceDefinition = {
+      id: "nômade",
+      nome: "Nômade",
+      aliases: [],
+      descricao: "",
+      atributoBonus: { ...zeroBonus, forca: 2 },
+      hpBonus: 10,
+      mpBonus: 4,
+      tracos: [],
+    };
+    const warrior: ClassDefinition = {
+      id: "guerreiro",
+      nome: "Guerreiro",
+      aliases: [],
+      atributoBonus: { ...zeroBonus, forca: 3 },
+      hpBonus: 20,
+      mpBonus: 5,
+      pericias: [],
+      habilidades: [],
+      magias: [],
+      usaMagia: false,
+    };
+    const source = character({ raca: race.nome, racaId: race.id });
+    const context = {
+      classCatalog: [warrior],
+      raceCatalog: [race],
+      useConfiguredInitialResources: true,
+    };
+    const initial = calculateDerivedCharacterStats(source, context);
+
+    expect(initial.attributesFinal.forca).toBe(15);
+    expect(initial.breakdown.raca.forca).toBe(2);
+    expect(initial.breakdown.classe.forca).toBe(3);
+    expect(initial.hpMax).toBe(30);
+    expect(initial.mpMax).toBe(9);
+
+    const snapshot = createCharacterRulesSnapshot(initial, race, warrior);
+    const changedCatalogs = calculateDerivedCharacterStats(
+      { ...source, ruleSnapshot: snapshot },
+      {
+        ...context,
+        classCatalog: [{ ...warrior, atributoBonus: zeroBonus, hpBonus: 100, mpBonus: 100 }],
+        raceCatalog: [{ ...race, atributoBonus: zeroBonus, hpBonus: 100, mpBonus: 100 }],
+      },
+    );
+
+    expect(changedCatalogs.attributesFinal.forca).toBe(15);
+    expect(changedCatalogs.hpMax).toBe(30);
+    expect(changedCatalogs.mpMax).toBe(9);
   });
 });

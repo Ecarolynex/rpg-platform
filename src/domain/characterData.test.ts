@@ -71,6 +71,38 @@ describe("character data contract", () => {
     expect(serialized).toHaveProperty("campaignSpecificLegacyField.custom", true);
   });
 
+  it("persists and restores the optional rule snapshot without changing legacy characters", () => {
+    const snapshot = {
+      version: 1 as const,
+      racaId: "humano",
+      classeId: "guerreiro",
+      attributeBonuses: {
+        raca: { forca: 1, destreza: 1, constituicao: 1, inteligencia: 1, carisma: 1 },
+        classe: { forca: 2, destreza: 0, constituicao: 0, inteligencia: 0, carisma: 0 },
+      },
+      resources: {
+        hp: { raca: 10, classe: 20, max: 30 },
+        mp: { raca: 5, classe: 3, max: 8 },
+      },
+    };
+    const parsedLegacy = parseCharacterData(legacyCharacter());
+    expect(parsedLegacy?.ruleSnapshot).toBeUndefined();
+    expect(parsedLegacy?.hp.max).toBe(24);
+    expect(parsedLegacy?.mp.max).toBe(50);
+
+    const character = {
+      ...parsedLegacy!,
+      id: "character-with-snapshot",
+      racaId: "humano",
+      ruleSnapshot: snapshot,
+    } as Character;
+    const serialized = serializeCharacterData(character);
+    const restored = parseCharacterData(serialized);
+
+    expect(restored?.racaId).toBe("humano");
+    expect(restored?.ruleSnapshot).toEqual(snapshot);
+  });
+
   it("rejects unsupported versions and malformed required attributes", () => {
     expect(parseCharacterData({ ...legacyCharacter(), schemaVersion: 9 })).toBeNull();
     expect(parseCharacterData({ ...legacyCharacter(), attributes: { forca: "10" } })).toBeNull();

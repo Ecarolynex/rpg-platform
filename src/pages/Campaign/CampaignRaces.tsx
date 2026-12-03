@@ -18,6 +18,7 @@ interface CampaignRacesProps {
   config: CampaignRaceConfig;
   /** true quando a configuração não pôde ser lida: bloqueia o salvamento para não apagar o que já existe. */
   falhaCarga: boolean;
+  erroCarga?: string;
   onSaved: (config: CampaignRaceConfig) => void;
 }
 
@@ -64,6 +65,7 @@ export default function CampaignRaces({
   catalogo,
   config,
   falhaCarga,
+  erroCarga,
   onSaved,
 }: CampaignRacesProps) {
   const [rascunho, setRascunho] = useState<CampaignRaceConfig>(config);
@@ -229,8 +231,8 @@ export default function CampaignRaces({
 
       {falhaCarga && (
         <p className="cr-alert" role="alert">
-          Não foi possível carregar a configuração de raças desta campanha. A edição está
-          desativada para não apagar o que já estava salvo. Recarregue a página para tentar de novo.
+          {erroCarga || "Não foi possível carregar a configuração de raças desta campanha."}{" "}
+          A edição está desativada para não apagar o que já estava salvo. Recarregue a página para tentar de novo.
         </p>
       )}
 
