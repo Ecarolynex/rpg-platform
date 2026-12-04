@@ -1,8 +1,9 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import CampaignMap from "./CampaignMap";
 import { supabase } from "../../services/supabase";
+import { getCampaignAccess } from "../../services/api";
 
 vi.mock("../../services/api", () => ({
   getCampaignAccess: vi.fn().mockResolvedValue({ isMaster: true }),
@@ -80,6 +81,15 @@ const mockMarcadores = [
   },
 ];
 
+let persistedMarkers = mockMarcadores.map((marker) => ({ ...marker }));
+let currentUserId = "user-mestre";
+let failNextMarkerUpdate = false;
+let markerChangeHandler: ((payload: unknown) => void) | null = null;
+let mockRealtimeChannel: {
+  on: ReturnType<typeof vi.fn>;
+  subscribe: ReturnType<typeof vi.fn>;
+} | null = null;
+
 const mockPersonagens = [
   {
     id: "char-1",
@@ -95,11 +105,17 @@ const mockPersonagens = [
 describe("CampaignMap - Múltiplos Mapas e Marcadores", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    persistedMarkers = mockMarcadores.map((marker) => ({ ...marker }));
+    currentUserId = "user-mestre";
+    failNextMarkerUpdate = false;
+    markerChangeHandler = null;
+    mockRealtimeChannel = null;
+    vi.mocked(getCampaignAccess).mockResolvedValue({ isMaster: true, startingGold: 0 });
 
-    vi.spyOn(supabase.auth, "getUser").mockResolvedValue({
-      data: { user: { id: "user-mestre", email: "mestre@teste.com" } } as any,
+    vi.spyOn(supabase.auth, "getUser").mockImplementation(async () => ({
+      data: { user: { id: currentUserId, email: "mestre@teste.com" } } as any,
       error: null,
-    });
+    }));
 
     vi.spyOn(supabase.storage, "from").mockReturnValue({
       createSignedUrl: vi.fn().mockResolvedValue({
@@ -110,10 +126,19 @@ describe("CampaignMap - Múltiplos Mapas e Marcadores", () => {
       remove: vi.fn().mockResolvedValue({ error: null }),
     } as any);
 
-    vi.spyOn(supabase, "channel").mockReturnValue({
-      on: vi.fn().mockReturnThis(),
-      subscribe: vi.fn().mockReturnValue({}),
-    } as any);
+    vi.spyOn(supabase, "channel").mockImplementation(() => {
+      const channel = {
+        on: vi.fn((event: string, filter: { table?: string }, callback: (payload: unknown) => void) => {
+          if (event === "postgres_changes" && filter.table === "mapa_marcadores") {
+            markerChangeHandler = callback;
+          }
+          return channel;
+        }),
+        subscribe: vi.fn().mockReturnThis(),
+      };
+      mockRealtimeChannel = channel;
+      return channel as any;
+    });
 
     vi.spyOn(supabase, "removeChannel").mockResolvedValue("ok" as any);
 
@@ -138,18 +163,54 @@ describe("CampaignMap - Múltiplos Mapas e Marcadores", () => {
       }
       if (table === "mapas") {
         return {
-          select: () => ({
-            eq: () => ({
-              order: () => Promise.resolve({ data: mockMapas, error: null }),
-            }),
-          }),
+          select: () => {
+            const query: any = {
+              eq: () => query,
+              order: () => query,
+              then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+                Promise.resolve({ data: mockMapas, error: null }).then(resolve, reject),
+            };
+            return query;
+          },
         } as any;
       }
       if (table === "mapa_marcadores") {
         return {
-          select: () => ({
-            eq: () => ({
-              order: () => Promise.resolve({ data: mockMarcadores, error: null }),
+          select: () => {
+            let mapaId = "";
+            let somenteVisiveis = false;
+            const query: any = {
+              eq: (column: string, value: string | boolean) => {
+                if (column === "mapa_id" && typeof value === "string") mapaId = value;
+                if (column === "visivel") somenteVisiveis = value === true;
+                return query;
+              },
+              order: () => query,
+              then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
+                Promise.resolve({
+                  data: persistedMarkers.filter(
+                    (marker) =>
+                      marker.mapa_id === mapaId && (!somenteVisiveis || marker.visivel),
+                  ),
+                  error: null,
+                }).then(resolve, reject),
+            };
+            return query;
+          },
+          update: (values: Partial<(typeof mockMarcadores)[number]>) => ({
+            eq: (_column: string, markerId: string) => ({
+              select: () => ({
+                maybeSingle: async () => {
+                  if (failNextMarkerUpdate) {
+                    failNextMarkerUpdate = false;
+                    return { data: null, error: new Error("Falha de conexão") };
+                  }
+                  const marker = persistedMarkers.find((item) => item.id === markerId);
+                  if (!marker) return { data: null, error: null };
+                  Object.assign(marker, values);
+                  return { data: { id: markerId }, error: null };
+                },
+              }),
             }),
           }),
         } as any;
@@ -170,6 +231,24 @@ describe("CampaignMap - Múltiplos Mapas e Marcadores", () => {
         </Routes>
       </MemoryRouter>,
     );
+  }
+
+  async function prepararArraste(marcador: HTMLElement) {
+    const mapa = document.querySelector(".campaign-map") as HTMLDivElement;
+    vi.spyOn(mapa, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 1000,
+      bottom: 500,
+      width: 1000,
+      height: 500,
+      toJSON: () => ({}),
+    });
+    Object.defineProperty(marcador, "setPointerCapture", { value: vi.fn() });
+    fireEvent.pointerDown(marcador, { pointerId: 1, clientX: 200, clientY: 150 });
+    fireEvent.pointerMove(marcador, { pointerId: 1, clientX: 400, clientY: 200 });
   }
 
   it("renderiza as abas de múltiplos mapas e os nomes configurados", async () => {
@@ -280,6 +359,106 @@ describe("CampaignMap - Múltiplos Mapas e Marcadores", () => {
       // O marcador deve conter imagem com a URL do portrait
       const imgToken = marcador.querySelector("img");
       expect(imgToken).toHaveAttribute("src", "https://fake.url/galandor.png");
+    });
+  });
+
+  it("sincroniza alterações externas durante o arraste sem duplicar marcadores", async () => {
+    persistedMarkers.push({
+      ...mockMarcadores[0],
+      id: "mark-2",
+      nome: "Guardião",
+      pos_x: 50,
+      pos_y: 40,
+    });
+    renderizar();
+
+    const galandor = await screen.findByTitle("Galandor");
+    const guardiao = await screen.findByTitle("Guardião");
+    await prepararArraste(galandor);
+
+    const markerRemoto = { ...persistedMarkers[1], pos_x: 70, pos_y: 60 };
+    persistedMarkers[1] = markerRemoto;
+    await act(async () => {
+      markerChangeHandler?.({ eventType: "UPDATE", new: markerRemoto, old: persistedMarkers[1] });
+    });
+
+    await waitFor(() => {
+      expect(guardiao).toHaveStyle({ left: "70%", top: "60%" });
+      expect(galandor).toHaveStyle({ left: "40%", top: "40%" });
+    });
+
+    await act(async () => {
+      markerChangeHandler?.({ eventType: "UPDATE", new: markerRemoto, old: markerRemoto });
+    });
+    expect(screen.getAllByTitle("Guardião")).toHaveLength(1);
+    expect(mockRealtimeChannel?.subscribe).toHaveBeenCalled();
+
+    fireEvent.pointerUp(galandor, { pointerId: 1, clientX: 400, clientY: 200 });
+    await waitFor(() => {
+      expect(persistedMarkers[0]).toMatchObject({ pos_x: 40, pos_y: 40 });
+    });
+  });
+
+  it("persiste movimento autorizado do jogador e mantém a posição após remontagem", async () => {
+    currentUserId = "user-1";
+    vi.mocked(getCampaignAccess).mockResolvedValue({ isMaster: false, startingGold: 0 });
+    const view = renderizar();
+
+    const marcador = await screen.findByTitle("Galandor");
+    expect(marcador).toHaveClass("movable");
+    await prepararArraste(marcador);
+    fireEvent.pointerUp(marcador, { pointerId: 1, clientX: 400, clientY: 200 });
+
+    await waitFor(() => {
+      expect(persistedMarkers[0]).toMatchObject({ pos_x: 40, pos_y: 40 });
+    });
+    view.unmount();
+    renderizar();
+
+    await waitFor(() => {
+      expect(screen.getByTitle("Galandor")).toHaveStyle({ left: "40%", top: "40%" });
+    });
+  });
+
+  it("reverte a posição otimista e mostra erro quando a gravação falha", async () => {
+    failNextMarkerUpdate = true;
+    renderizar();
+    const marcador = await screen.findByTitle("Galandor");
+    await prepararArraste(marcador);
+    fireEvent.pointerUp(marcador, { pointerId: 1, clientX: 400, clientY: 200 });
+
+    await waitFor(() => {
+      expect(marcador).toHaveStyle({ left: "20%", top: "30%" });
+      expect(screen.getByText("Falha de conexão")).toBeInTheDocument();
+    });
+    expect(persistedMarkers[0]).toMatchObject({ pos_x: 20, pos_y: 30 });
+  });
+
+  it("remove a assinatura Realtime ao desmontar a página", async () => {
+    const view = renderizar();
+    await screen.findByTitle("Galandor");
+    view.unmount();
+
+    expect(supabase.removeChannel).toHaveBeenCalled();
+  });
+
+  it("informa quando o canal Realtime não consegue conectar", async () => {
+    renderizar();
+    await screen.findByTitle("Galandor");
+
+    const statusHandler = mockRealtimeChannel?.subscribe.mock.calls[0]?.[0] as
+      | ((status: string) => void)
+      | undefined;
+    expect(statusHandler).toBeDefined();
+    act(() => statusHandler?.("CHANNEL_ERROR"));
+
+    expect(
+      await screen.findByText(/publicação Realtime do Supabase/i),
+    ).toBeInTheDocument();
+
+    act(() => statusHandler?.("SUBSCRIBED"));
+    await waitFor(() => {
+      expect(screen.queryByText(/publicação Realtime do Supabase/i)).not.toBeInTheDocument();
     });
   });
 });

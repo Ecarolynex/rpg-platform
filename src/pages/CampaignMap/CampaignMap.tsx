@@ -145,6 +145,10 @@ export default function CampaignMap() {
 
   // Lista de mapas cadastrados
   const [mapas, setMapas] = useState<MapData[]>([]);
+  const mapasRef = useRef(mapas);
+  useEffect(() => {
+    mapasRef.current = mapas;
+  }, [mapas]);
   const [mapaAtivoId, setMapaAtivoId] = useState<string>("");
   const [mapaSecundarioId, setMapaSecundarioId] = useState<string>("");
   const [mapaTerciarioId, setMapaTerciarioId] = useState<string>("");
@@ -155,6 +159,11 @@ export default function CampaignMap() {
 
   // Cache de URLs assinadas dos mapas: mapaId -> url
   const [mapUrls, setMapUrls] = useState<Record<string, string>>({});
+  const mapUrlsRef = useRef(mapUrls);
+  useEffect(() => {
+    mapUrlsRef.current = mapUrls;
+  }, [mapUrls]);
+  const recargaMarcadoresRef = useRef<Record<string, number>>({});
 
   // Níveis de zoom da imagem de cada mapa: mapaId -> número (0.5 a 3.0, padrão 1)
   const [zoomPorMapa, setZoomPorMapa] = useState<Record<string, number>>({});
@@ -350,6 +359,8 @@ export default function CampaignMap() {
 
   const recarregarMarcadores = useCallback(
     async (mapaId: string, mestre: boolean) => {
+      const requestId = (recargaMarcadoresRef.current[mapaId] ?? 0) + 1;
+      recargaMarcadoresRef.current[mapaId] = requestId;
       let query = supabase
         .from("mapa_marcadores")
         .select("*")
@@ -357,6 +368,7 @@ export default function CampaignMap() {
         .order("criado_em", { ascending: true });
       if (!mestre) query = query.eq("visivel", true);
       const { data, error } = await query;
+      if (recargaMarcadoresRef.current[mapaId] !== requestId) return;
       if (error) throw error;
       setMarcadoresPorMapa((prev) => ({
         ...prev,
@@ -452,7 +464,9 @@ export default function CampaignMap() {
 
           // Carregar marcadores e URLs de todos os mapas
           for (const m of mapasCarregados) {
-            void recarregarMarcadores(m.id, mestre).catch(() => undefined);
+            void recarregarMarcadores(m.id, mestre).catch((error) => {
+              setErro(erroMensagem(error, "Não foi possível carregar os marcadores."));
+            });
             void obterSignedUrl(m.imagem_path)
               .then((url) => {
                 setMapUrls((prev) => ({ ...prev, [m.id]: url }));
@@ -475,6 +489,9 @@ export default function CampaignMap() {
   useEffect(() => {
     if (!campanhaId) return;
 
+    let active = true;
+    const erroConexaoRealtime =
+      "A sincronização em tempo real falhou. Verifique a conexão e se mapa_marcadores está habilitada na publicação Realtime do Supabase.";
     const canal = supabase
       .channel(`mapa-campanha-${campanhaId}`)
       .on(
@@ -486,13 +503,17 @@ export default function CampaignMap() {
           filter: `campanha_id=eq.${campanhaId}`,
         },
         (payload) => {
-          if (dragRef.current) return; // não interrompe arraste em andamento
           const mapaId = (payload.new as any)?.mapa_id || (payload.old as any)?.mapa_id;
           if (mapaId) {
-            void recarregarMarcadores(mapaId, isMaster).catch(() => undefined);
+            void recarregarMarcadores(mapaId, isMaster).catch((error) => {
+              setErro(erroMensagem(error, "Não foi possível sincronizar os marcadores."));
+            });
           } else {
-            // Recarrega todos os mapas abertos
-            mapas.forEach((m) => void recarregarMarcadores(m.id, isMaster).catch(() => undefined));
+            mapasRef.current.forEach((m) =>
+              void recarregarMarcadores(m.id, isMaster).catch((error) => {
+                setErro(erroMensagem(error, "Não foi possível sincronizar os marcadores."));
+              }),
+            );
           }
           void listarBestiario(campanhaId).then(setCriaturas).catch(() => undefined);
         },
@@ -517,7 +538,7 @@ export default function CampaignMap() {
             const novos = data as MapData[];
             setMapas(novos);
             for (const m of novos) {
-              if (!mapUrls[m.id]) {
+              if (!mapUrlsRef.current[m.id]) {
                 void obterSignedUrl(m.imagem_path)
                   .then((url) => setMapUrls((prev) => ({ ...prev, [m.id]: url })))
                   .catch(() => undefined);
@@ -526,12 +547,24 @@ export default function CampaignMap() {
           }
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (!active) return;
+        if (status === "SUBSCRIBED") {
+          setErro((atual) => (atual === erroConexaoRealtime ? "" : atual));
+        } else if (
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT" ||
+          status === "CLOSED"
+        ) {
+          setErro(erroConexaoRealtime);
+        }
+      });
 
     return () => {
+      active = false;
       void supabase.removeChannel(canal);
     };
-  }, [campanhaId, isMaster, mapas, mapUrls, obterSignedUrl, recarregarMarcadores]);
+  }, [campanhaId, isMaster, obterSignedUrl, recarregarMarcadores]);
 
   /* ---------- Utilidades de Posicionamento e Arraste ---------- */
   function posicaoDoPonteiro(mapaId: string, clientX: number, clientY: number) {
@@ -978,14 +1011,31 @@ export default function CampaignMap() {
       ),
     }));
 
-    const { error } = await supabase
-      .from("mapa_marcadores")
-      .update({ pos_x: pos.x, pos_y: pos.y })
-      .eq("id", marker.id);
-
-    if (error) {
-      setErro(erroMensagem(error, "Não foi possível mover a peça."));
-      await recarregarMarcadores(mapaId, isMaster).catch(() => undefined);
+    try {
+      const { data, error } = await supabase
+        .from("mapa_marcadores")
+        .update({ pos_x: pos.x, pos_y: pos.y })
+        .eq("id", marker.id)
+        .select("id")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) {
+        throw new Error("A peça não foi atualizada. Verifique sua permissão para movê-la.");
+      }
+    } catch (error) {
+      const mensagemErro = erroMensagem(error, "Não foi possível mover a peça.");
+      setMarcadoresPorMapa((prev) => ({
+        ...prev,
+        [mapaId]: (prev[mapaId] || []).map((m) =>
+          m.id === marker.id ? { ...m, pos_x: marker.pos_x, pos_y: marker.pos_y } : m,
+        ),
+      }));
+      setErro(mensagemErro);
+      try {
+        await recarregarMarcadores(mapaId, isMaster);
+      } catch {
+        setErro(`${mensagemErro} Não foi possível confirmar a posição salva no servidor.`);
+      }
     }
   }
 
