@@ -26,7 +26,13 @@ begin
     into v_campanha
   from public.campanhas c
   where upper(trim(c.codigo_convite)) = v_codigo
-    and upper(coalesce(c.status, 'ATIVA')) = 'ATIVA'
+    and upper(trim(coalesce(c.status, 'ATIVA'))) not in (
+      'INATIVA',
+      'ENCERRADA',
+      'ARQUIVADA',
+      'EXCLUIDA',
+      'CANCELADA'
+    )
   limit 1;
 
   if not found then
@@ -64,7 +70,13 @@ begin
     into v_campanha
   from public.campanhas c
   where upper(trim(c.codigo_convite)) = v_codigo
-    and upper(coalesce(c.status, 'ATIVA')) = 'ATIVA'
+    and upper(trim(coalesce(c.status, 'ATIVA'))) not in (
+      'INATIVA',
+      'ENCERRADA',
+      'ARQUIVADA',
+      'EXCLUIDA',
+      'CANCELADA'
+    )
   limit 1;
 
   if not found then
