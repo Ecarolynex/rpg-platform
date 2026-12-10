@@ -932,6 +932,13 @@ export async function listarMinhasCampanhas(): Promise<
    ENTRAR EM CAMPANHA POR CÓDIGO
 ========================================================= */
 
+function rpcIndisponivel(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  if (error.code === "PGRST202" || error.code === "42883") return true;
+  const msg = (error.message || "").toLowerCase();
+  return msg.includes("schema cache") || msg.includes("could not find the function");
+}
+
 export async function entrarNaCampanha(
   codigoConvite: string,
 ): Promise<Campaign> {
@@ -952,6 +959,18 @@ export async function entrarNaCampanha(
     throw new Error(
       "Informe o código da campanha.",
     );
+  }
+
+  const { data: rpcCampanha, error: rpcError } = await supabase.rpc(
+    "entrar_na_campanha_por_codigo",
+    { p_codigo: codigo },
+  );
+
+  if (!rpcError && rpcCampanha && typeof rpcCampanha === "object") {
+    return rpcCampanha as Campaign;
+  }
+  if (rpcError && !rpcIndisponivel(rpcError)) {
+    throw new Error(rpcError.message || "Campanha não encontrada ou não está ativa.");
   }
 
   const {
@@ -1062,6 +1081,21 @@ export async function buscarCampanhaPorCodigo(
     throw new Error(
       "Informe o código da campanha.",
     );
+  }
+
+  const { data: rpcCampanha, error: rpcError } = await supabase.rpc(
+    "buscar_campanha_por_codigo",
+    { p_codigo: codigo },
+  );
+
+  if (!rpcError) {
+    if (rpcCampanha && typeof rpcCampanha === "object") {
+      return rpcCampanha as Campaign;
+    }
+    throw new Error("Campanha não encontrada ou não está ativa.");
+  }
+  if (!rpcIndisponivel(rpcError)) {
+    throw new Error(rpcError.message || "Não foi possível buscar a campanha.");
   }
 
   const {

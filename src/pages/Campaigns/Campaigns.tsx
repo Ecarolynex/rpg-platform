@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import "./Campaigns.css";
 import {
   criarCampanha,
@@ -18,9 +18,11 @@ function criarRequestId(): string {
 
 export default function Campaigns() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const codigoUrl = (searchParams.get("codigo") ?? "").trim().toUpperCase();
 
   const [showCreate, setShowCreate] = useState(false);
-  const [showJoin, setShowJoin] = useState(false);
+  const [showJoin, setShowJoin] = useState(Boolean(codigoUrl));
 
   const [nome, setNome] = useState("");
   const [descricao, setDescricao] = useState("");
@@ -28,7 +30,7 @@ export default function Campaigns() {
   const [moeda, setMoeda] = useState("");
   const [ouroInicial, setOuroInicial] = useState("1250");
 
-  const [codigo, setCodigo] = useState("");
+  const [codigo, setCodigo] = useState(codigoUrl);
 
   const [loading, setLoading] = useState(false);
   const [loadingCampaigns, setLoadingCampaigns] = useState(true);
