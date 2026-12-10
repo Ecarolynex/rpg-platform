@@ -71,6 +71,11 @@ body,
   margin: 0;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   background-color: #070b10;
   background-image:
@@ -314,4 +319,21 @@ select optgroup {
   border: none;
   border-top: 1px solid var(--border-bronze);
   margin: 0;
+}
+
+
+@media (max-width: 768px) {
+  :root {
+    font-size: 16px;
+  }
+
+  body {
+    background-attachment: scroll;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    font-size: 15px;
+  }
 }
