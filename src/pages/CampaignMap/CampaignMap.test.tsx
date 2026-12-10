@@ -85,9 +85,16 @@ let persistedMarkers = mockMarcadores.map((marker) => ({ ...marker }));
 let currentUserId = "user-mestre";
 let failNextMarkerUpdate = false;
 let markerChangeHandler: ((payload: unknown) => void) | null = null;
+let broadcastHandlers: Record<string, (payload: { payload: unknown }) => void> = {};
+let mockBroadcastChannel: {
+  on: ReturnType<typeof vi.fn>;
+  subscribe: ReturnType<typeof vi.fn>;
+  send: ReturnType<typeof vi.fn>;
+} | null = null;
 let mockRealtimeChannel: {
   on: ReturnType<typeof vi.fn>;
   subscribe: ReturnType<typeof vi.fn>;
+  send: ReturnType<typeof vi.fn>;
 } | null = null;
 
 const mockPersonagens = [
@@ -109,6 +116,8 @@ describe("CampaignMap - Múltiplos Mapas e Marcadores", () => {
     currentUserId = "user-mestre";
     failNextMarkerUpdate = false;
     markerChangeHandler = null;
+    broadcastHandlers = {};
+    mockBroadcastChannel = null;
     mockRealtimeChannel = null;
     vi.mocked(getCampaignAccess).mockResolvedValue({ isMaster: true, startingGold: 0 });
 
@@ -116,6 +125,12 @@ describe("CampaignMap - Múltiplos Mapas e Marcadores", () => {
       data: { user: { id: currentUserId, email: "mestre@teste.com" } } as any,
       error: null,
     }));
+
+    // O canal Realtime agora busca a sessão antes de assinar
+    vi.spyOn(supabase.auth, "getSession").mockResolvedValue({
+      data: { session: null },
+      error: null,
+    } as any);
 
     vi.spyOn(supabase.storage, "from").mockReturnValue({
       createSignedUrl: vi.fn().mockResolvedValue({
@@ -126,17 +141,31 @@ describe("CampaignMap - Múltiplos Mapas e Marcadores", () => {
       remove: vi.fn().mockResolvedValue({ error: null }),
     } as any);
 
-    vi.spyOn(supabase, "channel").mockImplementation(() => {
+    vi.spyOn(supabase, "channel").mockImplementation((topic: string) => {
       const channel = {
-        on: vi.fn((event: string, filter: { table?: string }, callback: (payload: unknown) => void) => {
-          if (event === "postgres_changes" && filter.table === "mapa_marcadores") {
-            markerChangeHandler = callback;
-          }
-          return channel;
-        }),
+        on: vi.fn(
+          (
+            event: string,
+            filter: { table?: string; event?: string },
+            callback: (payload: any) => void,
+          ) => {
+            if (event === "postgres_changes" && filter.table === "mapa_marcadores") {
+              markerChangeHandler = callback;
+            }
+            if (event === "broadcast" && filter.event) {
+              broadcastHandlers[filter.event] = callback;
+            }
+            return channel;
+          },
+        ),
         subscribe: vi.fn().mockReturnThis(),
+        send: vi.fn().mockResolvedValue("ok"),
       };
-      mockRealtimeChannel = channel;
+      if (topic.startsWith("mapa-campanha-sync-")) {
+        mockBroadcastChannel = channel;
+      } else {
+        mockRealtimeChannel = channel;
+      }
       return channel as any;
     });
 
@@ -374,6 +403,8 @@ describe("CampaignMap - Múltiplos Mapas e Marcadores", () => {
 
     const galandor = await screen.findByTitle("Galandor");
     const guardiao = await screen.findByTitle("Guardião");
+    // O canal Realtime é criado de forma assíncrona: espera o handler ser registrado
+    await waitFor(() => expect(markerChangeHandler).not.toBeNull());
     await prepararArraste(galandor);
 
     const markerRemoto = { ...persistedMarkers[1], pos_x: 70, pos_y: 60 };
@@ -437,6 +468,8 @@ describe("CampaignMap - Múltiplos Mapas e Marcadores", () => {
   it("remove a assinatura Realtime ao desmontar a página", async () => {
     const view = renderizar();
     await screen.findByTitle("Galandor");
+    // Garante que o canal assíncrono já foi criado antes de desmontar
+    await waitFor(() => expect(mockRealtimeChannel?.subscribe).toHaveBeenCalled());
     view.unmount();
 
     expect(supabase.removeChannel).toHaveBeenCalled();
@@ -445,6 +478,7 @@ describe("CampaignMap - Múltiplos Mapas e Marcadores", () => {
   it("informa quando o canal Realtime não consegue conectar", async () => {
     renderizar();
     await screen.findByTitle("Galandor");
+    await waitFor(() => expect(mockRealtimeChannel?.subscribe).toHaveBeenCalled());
 
     const statusHandler = mockRealtimeChannel?.subscribe.mock.calls[0]?.[0] as
       | ((status: string) => void)
@@ -459,6 +493,36 @@ describe("CampaignMap - Múltiplos Mapas e Marcadores", () => {
     act(() => statusHandler?.("SUBSCRIBED"));
     await waitFor(() => {
       expect(screen.queryByText(/publicação Realtime do Supabase/i)).not.toBeInTheDocument();
+    });
+  });
+
+  it("envia e aplica movimento de marcador imediatamente via Broadcast sem recarregar a página", async () => {
+    renderizar();
+
+    const galandor = await screen.findByTitle("Galandor");
+    await waitFor(() => expect(broadcastHandlers["marker-moved"]).toBeDefined());
+
+    // Simula outro jogador movendo o marcador remotamente via Broadcast
+    act(() => {
+      broadcastHandlers["marker-moved"]?.({
+        payload: { mapaId: "mapa-1", markerId: "mark-1", pos_x: 65, pos_y: 75 },
+      });
+    });
+
+    await waitFor(() => {
+      expect(galandor).toHaveStyle({ left: "65%", top: "75%" });
+    });
+
+    // Ao arrastar localmente, envia Broadcast para os demais jogadores
+    await prepararArraste(galandor);
+    fireEvent.pointerUp(galandor, { pointerId: 1, clientX: 400, clientY: 200 });
+
+    await waitFor(() => {
+      expect(mockBroadcastChannel?.send).toHaveBeenCalledWith({
+        type: "broadcast",
+        event: "marker-moved",
+        payload: { mapaId: "mapa-1", markerId: "mark-1", pos_x: 40, pos_y: 40 },
+      });
     });
   });
 });

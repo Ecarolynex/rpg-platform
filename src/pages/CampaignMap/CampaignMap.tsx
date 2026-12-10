@@ -164,6 +164,12 @@ export default function CampaignMap() {
     mapUrlsRef.current = mapUrls;
   }, [mapUrls]);
   const recargaMarcadoresRef = useRef<Record<string, number>>({});
+  const broadcastChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const isMasterRef = useRef(isMaster);
+  useEffect(() => {
+    isMasterRef.current = isMaster;
+  }, [isMaster]);
+  const [realtimeAtivo, setRealtimeAtivo] = useState(false);
 
   // Níveis de zoom da imagem de cada mapa: mapaId -> número (0.5 a 3.0, padrão 1)
   const [zoomPorMapa, setZoomPorMapa] = useState<Record<string, number>>({});
@@ -485,86 +491,242 @@ export default function CampaignMap() {
     void carregar();
   }, [campanhaId, recarregarMarcadores, recarregarPersonagens, obterSignedUrl]);
 
-  /* ---------- Tempo real: canal para todos os mapas da campanha ---------- */
+  function notificarSincronizacao(event: string, payload: Record<string, unknown>) {
+    const canal = broadcastChannelRef.current;
+    if (!canal || typeof canal.send !== "function") return;
+    void canal
+      .send({
+        type: "broadcast",
+        event,
+        payload,
+      })
+      .catch(() => undefined);
+  }
+
+  const recarregarMapas = useCallback(
+    async (mestre: boolean) => {
+      if (!campanhaId) return;
+      let query = supabase
+        .from("mapas")
+        .select("id, campanha_id, nome, descricao, imagem_path, ativo")
+        .eq("campanha_id", campanhaId)
+        .order("criado_em", { ascending: true });
+      if (!mestre) query = query.eq("ativo", true);
+      const { data } = await query;
+      if (!data) return;
+      const novos = data as MapData[];
+      setMapas(novos);
+      for (const m of novos) {
+        if (!mapUrlsRef.current[m.id]) {
+          void obterSignedUrl(m.imagem_path)
+            .then((url) => setMapUrls((prev) => ({ ...prev, [m.id]: url })))
+            .catch(() => undefined);
+        }
+      }
+    },
+    [campanhaId, obterSignedUrl],
+  );
+
+  /* ---------- Tempo real: Broadcast instantâneo + postgres_changes ---------- */
   useEffect(() => {
     if (!campanhaId) return;
 
     let active = true;
+    let canalPostgres: ReturnType<typeof supabase.channel> | null = null;
+    let canalBroadcast: ReturnType<typeof supabase.channel> | null = null;
     const erroConexaoRealtime =
       "A sincronização em tempo real falhou. Verifique a conexão e se mapa_marcadores está habilitada na publicação Realtime do Supabase.";
-    const canal = supabase
-      .channel(`mapa-campanha-${campanhaId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "mapa_marcadores",
-          filter: `campanha_id=eq.${campanhaId}`,
-        },
-        (payload) => {
-          const mapaId = (payload.new as any)?.mapa_id || (payload.old as any)?.mapa_id;
-          if (mapaId) {
-            void recarregarMarcadores(mapaId, isMaster).catch((error) => {
-              setErro(erroMensagem(error, "Não foi possível sincronizar os marcadores."));
-            });
-          } else {
-            mapasRef.current.forEach((m) =>
-              void recarregarMarcadores(m.id, isMaster).catch((error) => {
-                setErro(erroMensagem(error, "Não foi possível sincronizar os marcadores."));
-              }),
-            );
-          }
-          void listarBestiario(campanhaId).then(setCriaturas).catch(() => undefined);
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "mapas",
-          filter: `campanha_id=eq.${campanhaId}`,
-        },
-        async () => {
-          let query = supabase
-            .from("mapas")
-            .select("id, campanha_id, nome, descricao, imagem_path, ativo")
-            .eq("campanha_id", campanhaId)
-            .order("criado_em", { ascending: true });
-          if (!isMaster) query = query.eq("ativo", true);
-          const { data } = await query;
-          if (data) {
-            const novos = data as MapData[];
-            setMapas(novos);
-            for (const m of novos) {
-              if (!mapUrlsRef.current[m.id]) {
-                void obterSignedUrl(m.imagem_path)
-                  .then((url) => setMapUrls((prev) => ({ ...prev, [m.id]: url })))
-                  .catch(() => undefined);
-              }
-            }
-          }
-        },
-      )
-      .subscribe((status) => {
-        if (!active) return;
-        if (status === "SUBSCRIBED") {
-          setErro((atual) => (atual === erroConexaoRealtime ? "" : atual));
-        } else if (
-          status === "CHANNEL_ERROR" ||
-          status === "TIMED_OUT" ||
-          status === "CLOSED"
-        ) {
-          setErro(erroConexaoRealtime);
-        }
+
+    function aplicarMovimentoRemoto(
+      mapaId: string,
+      markerId: string,
+      posX: number,
+      posY: number,
+    ) {
+      let encontrou = false;
+      setMarcadoresPorMapa((prev) => {
+        const lista = prev[mapaId];
+        if (!lista) return prev;
+        const idx = lista.findIndex((m) => m.id === markerId);
+        if (idx === -1) return prev;
+        encontrou = true;
+        const atualizada = [...lista];
+        atualizada[idx] = { ...atualizada[idx], pos_x: posX, pos_y: posY };
+        return { ...prev, [mapaId]: atualizada };
       });
+      setSelecionado((prev) =>
+        prev && prev.mapaId === mapaId && prev.marker.id === markerId
+          ? { ...prev, marker: { ...prev.marker, pos_x: posX, pos_y: posY } }
+          : prev,
+      );
+      if (!encontrou) {
+        void recarregarMarcadores(mapaId, isMasterRef.current).catch(() => undefined);
+      }
+    }
+
+    async function conectar() {
+      // Garante que o WebSocket use o token do usuário (e não o anon) antes de assinar
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (session?.access_token) {
+          supabase.realtime.setAuth(session.access_token);
+        }
+      } catch {
+        // segue sem forçar o token; o supabase-js tenta aplicar sozinho
+      }
+      if (!active) return;
+
+      canalBroadcast = supabase
+        .channel(`mapa-campanha-sync-${campanhaId}`, {
+          config: { broadcast: { self: false } },
+        })
+        .on("broadcast", { event: "marker-moved" }, ({ payload }) => {
+          const data = payload as {
+            mapaId?: string;
+            markerId?: string;
+            pos_x?: number;
+            pos_y?: number;
+          };
+          if (
+            data?.mapaId &&
+            data?.markerId &&
+            typeof data.pos_x === "number" &&
+            typeof data.pos_y === "number"
+          ) {
+            aplicarMovimentoRemoto(data.mapaId, data.markerId, data.pos_x, data.pos_y);
+          }
+        })
+        .on("broadcast", { event: "markers-changed" }, ({ payload }) => {
+          const data = payload as { mapaId?: string };
+          if (data?.mapaId) {
+            void recarregarMarcadores(data.mapaId, isMasterRef.current).catch(() => undefined);
+          }
+        })
+        .on("broadcast", { event: "maps-changed" }, () => {
+          void recarregarMapas(isMasterRef.current).catch(() => undefined);
+        })
+        .subscribe((status) => {
+          if (!active) return;
+          if (status === "SUBSCRIBED") {
+            setRealtimeAtivo(true);
+            setErro((atual) => (atual === erroConexaoRealtime ? "" : atual));
+          } else if (
+            status === "CHANNEL_ERROR" ||
+            status === "TIMED_OUT" ||
+            status === "CLOSED"
+          ) {
+            setRealtimeAtivo(false);
+          }
+        });
+
+      broadcastChannelRef.current = canalBroadcast;
+
+      canalPostgres = supabase
+        // Nome único: evita reaproveitar um canal antigo quando o efeito recria (isMaster, StrictMode)
+        .channel(`mapa-campanha-${campanhaId}-${crypto.randomUUID()}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "mapa_marcadores",
+            filter: `campanha_id=eq.${campanhaId}`,
+          },
+          (payload) => {
+            const novo = payload.new as Partial<Marker> | undefined;
+            const antigo = payload.old as Partial<Marker> | undefined;
+            const mapaId = novo?.mapa_id || antigo?.mapa_id;
+
+            if (
+              payload.eventType === "UPDATE" &&
+              mapaId &&
+              novo?.id &&
+              typeof novo.pos_x === "number" &&
+              typeof novo.pos_y === "number" &&
+              (isMaster || novo.visivel)
+            ) {
+              aplicarMovimentoRemoto(mapaId, novo.id, novo.pos_x, novo.pos_y);
+              return;
+            }
+
+            if (mapaId) {
+              void recarregarMarcadores(mapaId, isMaster).catch((error) => {
+                setErro(erroMensagem(error, "Não foi possível sincronizar os marcadores."));
+              });
+            } else {
+              mapasRef.current.forEach((m) =>
+                void recarregarMarcadores(m.id, isMaster).catch((error) => {
+                  setErro(erroMensagem(error, "Não foi possível sincronizar os marcadores."));
+                }),
+              );
+            }
+            void listarBestiario(campanhaId!).then(setCriaturas).catch(() => undefined);
+          },
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "mapas",
+            filter: `campanha_id=eq.${campanhaId}`,
+          },
+          async () => {
+            await recarregarMapas(isMaster);
+          },
+        )
+        .subscribe((status) => {
+          if (!active) return;
+          if (status === "SUBSCRIBED") {
+            setRealtimeAtivo(true);
+            setErro((atual) => (atual === erroConexaoRealtime ? "" : atual));
+          } else if (
+            status === "CHANNEL_ERROR" ||
+            status === "TIMED_OUT" ||
+            status === "CLOSED"
+          ) {
+            setErro(erroConexaoRealtime);
+          }
+        });
+    }
+
+    void conectar();
+
+    const sincronizarAoFocar = () => {
+      if (document.visibilityState === "hidden") return;
+      mapasRef.current.forEach((m) => {
+        void recarregarMarcadores(m.id, isMasterRef.current).catch(() => undefined);
+      });
+    };
+    window.addEventListener("focus", sincronizarAoFocar);
+    document.addEventListener("visibilitychange", sincronizarAoFocar);
 
     return () => {
       active = false;
-      void supabase.removeChannel(canal);
+      setRealtimeAtivo(false);
+      window.removeEventListener("focus", sincronizarAoFocar);
+      document.removeEventListener("visibilitychange", sincronizarAoFocar);
+      if (broadcastChannelRef.current === canalBroadcast) {
+        broadcastChannelRef.current = null;
+      }
+      if (canalBroadcast) void supabase.removeChannel(canalBroadcast);
+      if (canalPostgres) void supabase.removeChannel(canalPostgres);
     };
-  }, [campanhaId, isMaster, obterSignedUrl, recarregarMarcadores]);
+  }, [campanhaId, isMaster, recarregarMapas, recarregarMarcadores]);
+
+  // Fallback de segurança caso o WebSocket esteja desconectado (ex.: rede móvel instável)
+  useEffect(() => {
+    if (!campanhaId || realtimeAtivo) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      mapasRef.current.forEach((m) => {
+        void recarregarMarcadores(m.id, isMasterRef.current).catch(() => undefined);
+      });
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [campanhaId, realtimeAtivo, recarregarMarcadores]);
 
   /* ---------- Utilidades de Posicionamento e Arraste ---------- */
   function posicaoDoPonteiro(mapaId: string, clientX: number, clientY: number) {
@@ -642,6 +804,7 @@ export default function CampaignMap() {
       setMapaAtivoId(novoMapa.id);
       setMarcadoresPorMapa((prev) => ({ ...prev, [novoMapa.id]: [] }));
       setNovoMapaNome("");
+      notificarSincronizacao("maps-changed", {});
       avisar(`Mapa "${novoMapa.nome}" adicionado com sucesso!`);
     } catch (error) {
       console.error("Erro ao enviar mapa:", error);
@@ -666,6 +829,7 @@ export default function CampaignMap() {
       setMapas((prev) =>
         prev.map((m) => (m.id === mapaId ? { ...m, nome: nomeEmEdicao.trim() } : m)),
       );
+      notificarSincronizacao("maps-changed", {});
       avisar("Nome do mapa atualizado.");
     } catch (error) {
       setErro(erroMensagem(error, "Erro ao renomear o mapa."));
@@ -686,6 +850,7 @@ export default function CampaignMap() {
       setMapas((prev) =>
         prev.map((m) => (m.id === mapaId ? { ...m, ativo: !statusAtual } : m)),
       );
+      notificarSincronizacao("maps-changed", {});
       avisar(!statusAtual ? "Mapa visível aos jogadores." : "Mapa oculto dos jogadores.");
     } catch (error) {
       setErro(erroMensagem(error, "Erro ao alterar visibilidade do mapa."));
@@ -719,6 +884,7 @@ export default function CampaignMap() {
 
       const restantes = mapas.filter((m) => m.id !== mapaId);
       setMapas(restantes);
+      notificarSincronizacao("maps-changed", {});
       if (mapaAtivoId === mapaId) {
         setMapaAtivoId(restantes[0]?.id || "");
       }
@@ -774,6 +940,7 @@ export default function CampaignMap() {
         setMapas((prev) =>
           prev.map((m) => (m.id === mapaId ? { ...m, descricao: descLimpa } : m)),
         );
+        notificarSincronizacao("maps-changed", {});
       }
       salvarNotasMapa(mapaId, rascunhoNotaMapa.trim());
       setEditandoNotaMapaId(null);
@@ -876,6 +1043,12 @@ export default function CampaignMap() {
             .update({ pos_x: x, pos_y: y })
             .eq("id", existente.id);
           if (error) throw error;
+          notificarSincronizacao("marker-moved", {
+            mapaId,
+            markerId: existente.id,
+            pos_x: x,
+            pos_y: y,
+          });
           avisar(`${armado.personagem.nome} foi movido.`);
         } else {
           await inserirMarcador(
@@ -888,6 +1061,7 @@ export default function CampaignMap() {
             x,
             y,
           );
+          notificarSincronizacao("markers-changed", { mapaId });
           avisar(`${armado.personagem.nome} entrou no mapa.`);
         }
       } else if (armado?.kind === "criatura") {
@@ -904,6 +1078,7 @@ export default function CampaignMap() {
           x,
           y,
         );
+        notificarSincronizacao("markers-changed", { mapaId });
         avisar(`${c.nome} posicionada (oculta aos jogadores).`);
       } else if (armado?.kind === "livre") {
         if (!livreNome.trim()) {
@@ -922,6 +1097,7 @@ export default function CampaignMap() {
         );
         setLivreNome("");
         setLivreDescricao("");
+        notificarSincronizacao("markers-changed", { mapaId });
         avisar("Marcador criado.");
       }
 
@@ -1022,6 +1198,12 @@ export default function CampaignMap() {
       if (!data) {
         throw new Error("A peça não foi atualizada. Verifique sua permissão para movê-la.");
       }
+      notificarSincronizacao("marker-moved", {
+        mapaId,
+        markerId: marker.id,
+        pos_x: pos.x,
+        pos_y: pos.y,
+      });
     } catch (error) {
       const mensagemErro = erroMensagem(error, "Não foi possível mover a peça.");
       setMarcadoresPorMapa((prev) => ({
@@ -1050,6 +1232,7 @@ export default function CampaignMap() {
       return;
     }
     await recarregarMarcadores(mapaId, isMaster);
+    notificarSincronizacao("markers-changed", { mapaId });
     avisar(marker.visivel ? "Peça oculta dos jogadores." : "Peça revelada aos jogadores.");
   }
 
@@ -1063,6 +1246,7 @@ export default function CampaignMap() {
     }
     setSelecionado(null);
     await recarregarMarcadores(mapaId, isMaster);
+    notificarSincronizacao("markers-changed", { mapaId });
     avisar("Marcador removido.");
   }
 

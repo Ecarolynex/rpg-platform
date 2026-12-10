@@ -6,12 +6,13 @@
 }
 
 .campaign-map-header h1 {
-  margin: 12px 0 2px;
+  margin: 10px 0 2px;
   font-family: var(--font-title);
+  font-size: clamp(1.35rem, 2.8vw, 2rem);
   letter-spacing: 0.04em;
 }
 .campaign-map-header p {
-  margin: 0 0 18px;
+  margin: 0 0 14px;
   color: var(--muted);
 }
 
@@ -147,11 +148,12 @@
 /* Superfície do mapa */
 .campaign-map {
   position: relative;
+  margin: 0 auto;
   overflow: hidden;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   background: #050d0b;
-  touch-action: none;
+  touch-action: pan-x pan-y;
   user-select: none;
 }
 .campaign-map.active-placement {
@@ -178,6 +180,7 @@
 }
 .map-marker.movable {
   cursor: grab;
+  touch-action: none;
 }
 .map-marker.movable:active {
   cursor: grabbing;
@@ -1007,7 +1010,9 @@
 .campaign-map-wrapper {
   position: relative;
   overflow: auto;
-  max-height: 80vh;
+  max-height: min(78dvh, 820px);
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   background: #050d0b;
@@ -1021,5 +1026,124 @@
 .campaign-map-wrapper::-webkit-scrollbar-thumb {
   background: var(--gold-dim, rgba(184, 147, 85, 0.4));
   border-radius: 4px;
+}
+
+/* =========================================================
+   AJUSTES RESPONSIVOS (WEB ESTREITO E MOBILE)
+   ========================================================= */
+@media (max-width: 960px) {
+  .map-sidebar {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
+@media (max-width: 768px) {
+  .campaign-map-page {
+    padding: 4px 0 24px;
+  }
+
+  .map-breadcrumbs {
+    gap: 6px;
+  }
+
+  .map-back-link,
+  .map-current-page {
+    min-height: 36px;
+    padding: 5px 10px;
+    font-size: 0.85rem;
+  }
+
+  .map-create-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .map-text-input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .map-tabs-header-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .map-navigation-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .map-nav-tab-wrapper,
+  .map-nav-add-btn {
+    flex: 0 0 auto;
+  }
+
+  .map-nav-tab {
+    padding: 7px 12px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .map-view-controls {
+    justify-content: space-between;
+  }
+
+  .map-view-controls .map-button {
+    flex: 1 1 auto;
+    font-size: 0.76rem;
+    padding: 7px 10px;
+  }
+
+  .map-header-top-row {
+    align-items: flex-start;
+  }
+
+  .map-header-tools-row {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .map-zoom-btn,
+  .map-zoom-reset-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .campaign-map-wrapper {
+    max-height: min(68dvh, calc(100dvh - 200px));
+    min-height: 220px;
+  }
+
+  .map-selected {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .map-selected-scale-control,
+  .map-selected-actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .map-card {
+    padding: 12px;
+  }
+
+  .map-marker-name {
+    max-width: 100px;
+    font-size: 0.68rem;
+  }
+
+  .map-secondary-select {
+    flex-wrap: wrap;
+  }
 }
 
