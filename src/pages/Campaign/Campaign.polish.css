@@ -198,7 +198,7 @@
 .campaign-meta-card,
 .campaign-content-card {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .campaign-classes-table-wrap {

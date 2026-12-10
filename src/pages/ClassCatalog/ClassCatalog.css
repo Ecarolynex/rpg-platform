@@ -418,7 +418,7 @@
   font-family: var(--font-display, serif);
   font-size: 1.25rem;
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .class-editor-chips {

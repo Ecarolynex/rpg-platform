@@ -19,7 +19,7 @@
   border-radius: var(--radius-control);
   color: var(--sheet-copy-muted);
   line-height: 1.3;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .sheet .cs-nav a:hover,
@@ -132,7 +132,7 @@
   font-size: 1.2rem;
   font-weight: 600;
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .sheet .cs-identity-person {
@@ -193,7 +193,7 @@
   font-size: clamp(1.15rem, 2.3vw, 1.65rem);
   font-weight: 600;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .sheet .cs-identity-name-group p {
@@ -755,7 +755,7 @@
   color: var(--sheet-copy-muted);
   font-family: var(--font-title);
   font-size: 0.64rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .sheet .cs-tabs-panel .sheet-tab:hover {
@@ -816,7 +816,7 @@
   color: var(--sheet-copy-muted);
   line-height: 1.55;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .sheet .sheet-empty,
@@ -1258,7 +1258,7 @@
 
 .sheet .cs-class-abilities-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(, minmax(min(100%, ), 1fr));
   gap: 10px;
 }
 

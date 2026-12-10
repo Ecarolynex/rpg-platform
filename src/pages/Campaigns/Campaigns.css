@@ -205,7 +205,7 @@
 .campaign-card h2 {
   margin-top: 1px;
   font-size: 21px;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .campaign-card-description {
@@ -244,7 +244,7 @@
 .campaign-card-info-item strong {
   color: var(--parchment);
   font-size: 0.84rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .campaign-card-info-item.campaign-card-code strong {

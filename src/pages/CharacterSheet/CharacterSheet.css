@@ -105,7 +105,7 @@
   font-size: clamp(24px, 4vw, 34px);
   line-height: 1.15;
   color: var(--ep-marfim);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .ep-linhagem,

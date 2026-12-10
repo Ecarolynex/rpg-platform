@@ -172,7 +172,7 @@
     0 0 16px rgba(212, 175, 55, 0.4),
     0 2px 10px rgba(0, 0, 0, 0.95);
   letter-spacing: 0.03em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .ep-linhagem {
@@ -506,7 +506,7 @@
   padding: 0;
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(, minmax(min(100%, ), 1fr));
   gap: 8px 24px;
 }
 

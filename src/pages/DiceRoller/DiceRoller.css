@@ -649,7 +649,7 @@
 .dice-result-formula {
   color: var(--parchment-dim);
   font-size: 0.82rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .dice-critical-badge {
@@ -763,7 +763,7 @@
   color: var(--parchment);
   font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .dice-history-details {
@@ -771,7 +771,7 @@
   color: var(--muted);
   font-size: 0.72rem;
   line-height: 1.4;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .dice-history-empty {

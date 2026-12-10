@@ -456,7 +456,7 @@
 
 .nordic-camp-chips {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(, minmax(min(100%, ), 1fr));
   gap: 10px;
   margin-top: 6px;
 }
@@ -944,7 +944,7 @@
    ========================================================================== */
 .nordic-skills-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(, minmax(min(100%, ), 1fr));
   gap: 10px;
 }
 

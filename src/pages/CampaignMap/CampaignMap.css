@@ -692,7 +692,7 @@
 
 .map-text-input {
   flex: 1;
-  min-width: 220px;
+  min-width: min(100%, );
   padding: 8px 12px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-control);

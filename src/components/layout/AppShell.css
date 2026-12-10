@@ -231,7 +231,7 @@
     min-height: 42px;
     padding: 8px 10px;
     font-size: 0.92rem;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     white-space: normal;
   }
 

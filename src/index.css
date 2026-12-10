@@ -55,7 +55,7 @@
   font-family: var(--font-body);
   font-size: 18px;
   line-height: 1.5;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -205,7 +205,7 @@ svg {
   border-radius: var(--radius-control);
   background: var(--surface-inset);
   color: var(--parchment-dim);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .status-message--error {
@@ -237,7 +237,7 @@ svg {
   line-height: 1.25;
   text-align: center;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .btn-primary {
